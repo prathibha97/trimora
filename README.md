@@ -1,31 +1,91 @@
-# Image Compressor Pro
+# Trimora
 
-A personal image-compression web project built with Next.js, React and TypeScript. The current browser interface lets users select multiple images, resize and encode them as JPEG, preview the results, and download individual files or a ZIP archive.
+**Big on detail. Small on size.**
 
-## Current behavior
+Trimora is a free image optimization platform for compressing, resizing, and converting images in a single workspace. It is the frontend revamp of Image Compressor Pro and the foundation for a separate Go backend built as a production-oriented portfolio project.
 
-- Multi-image selection on `/compress`.
-- Browser Canvas processing with a maximum bounding size of 800 × 800 pixels, preserving aspect ratio.
-- JPEG output with a quality setting of 0.9.
-- Individual downloads and batch ZIP export using JSZip.
-- Tailwind CSS interface.
+The frontend is ready for review against a mock service. The Go backend will be implemented independently and integrated afterward. Launch is planned to be completely free, without mandatory accounts; optional subscriptions are deferred until later.
 
-JPEG encoding is lossy, and output may not always be smaller than the input. Transparency and animated formats are not preserved by this processing path. Downloads currently retain the original names even when output is JPEG; output filename handling is an area for the planned revamp.
+## Project status
 
-## Stack
+| Area | Status |
+| --- | --- |
+| Responsive frontend and Trimora branding | Implemented |
+| Batch and per-image controls | Implemented |
+| Download and comparison flows | Implemented |
+| Job lifecycle and failure scenarios | Implemented against a mock service |
+| Go backend and production uploads | Planned |
+| Remote service integration | After backend implementation |
+| Accounts and subscriptions | Deferred |
 
-Next.js 14, React 18, TypeScript, Tailwind CSS, browser Canvas/FileReader APIs and JSZip.
+**This is a frontend preview, not a deployed processing service.** Images remain on the device and browser codecs produce real downloadable files. Upload progress, queueing, rate limits, server failures, and result retention are simulated. Metadata retention is also simulated: local encoding may remove metadata even when retention is selected.
+
+## Features
+
+### Images and settings
+
+- File picker and drag-and-drop batches for static JPEG, PNG, and WebP images.
+- Signature-based validation, animated-image rejection, and configurable byte/pixel limits.
+- JPEG, PNG, and WebP output with quality presets and a slider for lossy encoding.
+- Custom width and height, aspect-ratio control, and optional upscaling.
+- Background color selection when JPEG output replaces transparency.
+- Batch defaults with independent per-image overrides.
+- Metadata removal/retention controls for the future backend contract.
+
+### Workflow and downloads
+
+- Uploading, queued, processing, completed, failed, canceled, expired, and deleted states.
+- Per-image cancellation and retries that preserve successful results.
+- Rate-limit countdowns and recoverable temporary service errors.
+- Original/output and split-view comparisons with dimensions and actual file sizes.
+- Individual original/output downloads and batch ZIP export.
+- Original-file ZIP fallback when an output is not smaller, with numbered entries to avoid filename collisions.
+- Result expiry, deletion, clear confirmation, and protection against accidentally leaving a nonempty workspace.
+
+### Interface
+
+- Vercel-inspired neutral theme using shadcn/ui, Geist typography, and Lucide icons.
+- Responsive desktop/mobile navigation, persisted light/dark preferences, and reduced-motion support.
+- Help and privacy pages, accessible controls, and page-error/404 states.
+- A separate preview lab for deterministic failure and lifecycle scenarios.
+
+## Tech stack
+
+| Layer | Technology |
+| --- | --- |
+| Application | Next.js 16 App Router, React 19, TypeScript |
+| UI | Tailwind CSS 4, shadcn/ui, Radix UI, Lucide |
+| Typography and themes | Geist, next-themes |
+| Preview processing | Browser Canvas and image APIs |
+| Batch downloads | JSZip |
+| Tests | Vitest, Testing Library, jsdom, axe-core |
+| Planned backend | Go, behind a typed `ImageService` adapter |
 
 ## Run locally
+
+Use Node.js 24 LTS through the included `.nvmrc`, or a runtime satisfying `package.json` engines. npm is the package manager; commit lockfile changes with dependency updates.
 
 ```sh
 git clone https://github.com/prathibha97/image-compressor-pro.git
 cd image-compressor-pro
-npm install
+git switch dev
+nvm install
+nvm use
+npm ci
 npm run dev
 ```
 
-Open [localhost:3000/compress](http://localhost:3000/compress).
+If you manage Node.js without nvm, install a supported version and start at `npm ci`.
+
+Open [localhost:3000](http://localhost:3000).
+
+| Route | Purpose |
+| --- | --- |
+| `/` | Landing page |
+| `/compress` | Normal image workspace |
+| `/help` | Format, quality, sizing, and workflow guide |
+| `/privacy` | Current preview data handling |
+| `/preview` | Development scenario lab, excluded from indexing |
 
 For a local production build:
 
@@ -34,20 +94,75 @@ npm run build
 npm start
 ```
 
-## Project structure
+## Verify
 
-- `app/compress/page.tsx` — browser processing, previews and downloads.
-- `utils/compress.ts` — a related browser-only compression helper.
-- `app/api/compress/route.ts` — experimental server route; it currently references browser APIs and should not be treated as a working server-side compression service.
+```sh
+npm run lint
+npm run typecheck
+npm test
+npm run build
+```
 
-## Development status
+Use `npm run test:watch` while developing. The current suite contains 22 tests covering header parsing, animation rejection, EXIF orientation dimensions, limits, resizing, settings validation, override isolation, mock lifecycle, cancellation, retry, deletion, cleanup, and settings accessibility. Automated accessibility checks do not replace visual or assistive-technology testing.
 
-A revamp is planned. Input/error handling, output naming, processing controls and automated tests are areas to improve. The current package has no test script. The documentation was checked against source; application execution and deployment behavior were not verified in this update.
+ESLint stays on 9.x and TypeScript on 6.0.x to match the current Next.js lint dependencies. Exact package resolutions are recorded in `package-lock.json`.
 
-## Contributions
+## Preview scenarios
 
-Feel free to contribute to the project by submitting issues or pull requests. Contributions are always welcome!
+Open `/preview`, choose a scenario, and use **Load sample batch** or select your own images.
 
-## License
+- Normal workflow.
+- Slow processing and cancellation.
+- Partial batch failure and retry.
+- Interrupted upload.
+- Rate limiting with a retry countdown.
+- Temporary service unavailability.
+- Workspace capability-loading failure.
+- Short-lived downloads and expiry.
+- Output larger than the original, using a real padded PNG for download testing.
 
-This project is licensed under the MIT License
+Switching scenarios clears the demo batch. Download anything you want to retain first.
+
+## Folder structure
+
+```text
+src/
+  app/                       Routes, metadata, global styles, and page fallbacks
+  components/
+    layout/                  Branding, navigation, footer, and theme controls
+    providers/               Shared application providers
+    ui/                      shadcn components
+  features/compression/
+    components/              Uploads, settings, queue, comparison, and workspace
+    hooks/                   Lifecycle orchestration and navigation protection
+    lib/                     Validation, geometry, encoding, naming, and samples
+    services/                Mock adapter and shared service errors
+    types.ts                 UI/service contract
+  lib/                       Shared utilities
+tests/                       Regression and accessibility tests
+docs/                        Architecture, API handoff, and acceptance scenarios
+```
+
+## Go backend handoff
+
+The UI depends on the `ImageService` interface rather than calling HTTP endpoints directly. The current mock provides capabilities, job updates, completed results, deletion, and cleanup. Build the Go service against the proposed API contract, then implement a remote adapter without rewriting the presentation components.
+
+- [Frontend architecture and service boundary](docs/frontend-architecture.md)
+- [Proposed Go API contract and integration checklist](docs/api-contract.md)
+- [Frontend acceptance scenarios](docs/frontend-acceptance.md)
+
+The backend will make processing limits, progress, cancellation, metadata policies, storage, expiry, and deletion authoritative. Update the preview banner and privacy/help copy before enabling actual uploads. Authentication and billing are outside the free-launch scope.
+
+## Current preview limits
+
+- Up to 20 files per batch and 20 MB per file.
+- Up to 40 megapixels per input and output image.
+- Custom output dimensions up to 8192 pixels per side.
+- Normal results expire after one hour; the expiry lab uses eight seconds.
+- Static JPEG, PNG, and WebP only; no animation, SVG, HEIC, AVIF, GIF, or PDF processing.
+- Local preview encoding does not implement metadata retention.
+- Lossy compression and resizing may alter detail. Smaller output is not guaranteed.
+- Original downloads and original-file ZIP fallback retain the input format and metadata.
+- Images and results are held in browser memory. Refreshing, closing, or leaving the workspace clears the batch; downloaded files remain on your device.
+
+These defaults come from the mock service capabilities. The Go backend may configure different limits; its capabilities response will be authoritative after integration.

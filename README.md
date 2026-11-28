@@ -1,53 +1,41 @@
-# Image Compressor Pro
+# Trimora
 
-A personal image-compression web project built with Next.js, React and TypeScript. The current browser interface lets users select multiple images, resize and encode them as JPEG, preview the results, and download individual files or a ZIP archive.
+A free image optimization platform with a Vercel-inspired interface. This repository is the completed frontend preview; a separate Go backend will be built next and integrated afterward.
 
-## Current behavior
+## Run
 
-- Multi-image selection on `/compress`.
-- Browser Canvas processing with a maximum bounding size of 800 × 800 pixels, preserving aspect ratio.
-- JPEG output with a quality setting of 0.9.
-- Individual downloads and batch ZIP export using JSZip.
-- Tailwind CSS interface.
-
-JPEG encoding is lossy, and output may not always be smaller than the input. Transparency and animated formats are not preserved by this processing path. Downloads currently retain the original names even when output is JPEG; output filename handling is an area for the planned revamp.
-
-## Stack
-
-Next.js 14, React 18, TypeScript, Tailwind CSS, browser Canvas/FileReader APIs and JSZip.
-
-## Run locally
+Use Node.js 24 LTS (`nvm use`) and npm, or a runtime satisfying the package engines.
 
 ```sh
-git clone https://github.com/prathibha97/image-compressor-pro.git
-cd image-compressor-pro
-npm install
+npm ci
 npm run dev
 ```
 
-Open [localhost:3000/compress](http://localhost:3000/compress).
+- `/` — Trimora landing page
+- `/compress` — image workspace
+- `/help` — settings and format guide
+- `/privacy` — current preview data handling
+- `/preview` — deterministic lifecycle/failure scenarios
 
-For a local production build:
+## Verify
 
 ```sh
+npm run lint
+npm run typecheck
+npm test
 npm run build
-npm start
 ```
 
-## Project structure
+## Included
 
-- `app/compress/page.tsx` — browser processing, previews and downloads.
-- `utils/compress.ts` — a related browser-only compression helper.
-- `app/api/compress/route.ts` — experimental server route; it currently references browser APIs and should not be treated as a working server-side compression service.
+Batch uploads, header validation, animation rejection, capability-based limits, format conversion, quality presets, custom dimensions, aspect ratio/upscaling controls, JPEG background colors, per-image overrides, metadata policy controls, queue/upload/processing states, cancellation, retry, rate-limit countdowns, result expiry/deletion, comparison, originals, unique ZIP entries, responsive navigation, help/privacy pages, and light/dark themes.
 
-## Development status
+The mock adapter simulates server lifecycle while using browser codecs for real downloadable previews. It sends no image data to a backend. Metadata retention is simulated; local encoding may remove metadata even when retention is selected. A real Go codec/service must implement that policy. The preview’s progress and retention do not represent real server jobs.
 
-A revamp is planned. Input/error handling, output naming, processing controls and automated tests are areas to improve. The current package has no test script. The documentation was checked against source; application execution and deployment behavior were not verified in this update.
+## Backend handoff
 
-## Contributions
+- [Architecture](docs/frontend-architecture.md)
+- [Go API contract](docs/api-contract.md)
+- [Acceptance scenarios](docs/frontend-acceptance.md)
 
-Feel free to contribute to the project by submitting issues or pull requests. Contributions are always welcome!
-
-## License
-
-This project is licensed under the MIT License
+The UI depends on a typed `ImageService` boundary. Implement the Go service first, then replace the mock with a remote adapter. Accounts and subscriptions are deferred until after free launch.

@@ -1,0 +1,35 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "extends": [
+    "//"
+  ],
+  "tasks": {
+    "build": {
+      "outputs": [
+        ".next/**",
+        "!.next/cache/**",
+        "next-env.d.ts"
+      ],
+      "env": [
+        "NEXT_PUBLIC_*"
+      ],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        ".env*"
+      ]
+    },
+    "typecheck": {
+      "dependsOn": [
+        "build"
+      ],
+      "outputs": [
+        "tsconfig.tsbuildinfo"
+      ]
+    },
+    "dev": {
+      "passThroughEnv": [
+        "NEXT_PUBLIC_*"
+      ]
+    }
+  }
+}

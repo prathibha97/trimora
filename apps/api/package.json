@@ -1,0 +1,15 @@
+{
+  "name": "@trimora/api",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build": "make build",
+    "dev": "go run ./cmd/api",
+    "worker": "go run ./cmd/worker",
+    "lint": "go vet ./...",
+    "typecheck": "go build ./...",
+    "test": "go test -count=1 ./...",
+    "test:race": "go test -race -count=1 ./...",
+    "format": "go fmt ./..."
+  }
+}

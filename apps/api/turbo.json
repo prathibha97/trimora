@@ -1,0 +1,162 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "extends": [
+    "//"
+  ],
+  "tasks": {
+    "build": {
+      "cache": false,
+      "passThroughEnv": [
+        "GOCACHE",
+        "GOMODCACHE",
+        "GOPATH",
+        "GOROOT",
+        "GOTOOLCHAIN",
+        "GOFLAGS",
+        "GOOS",
+        "GOARCH",
+        "CGO_ENABLED",
+        "CC",
+        "CXX",
+        "PKG_CONFIG_PATH"
+      ],
+      "outputs": [
+        "bin/**"
+      ]
+    },
+    "lint": {
+      "cache": false,
+      "passThroughEnv": [
+        "GOCACHE",
+        "GOMODCACHE",
+        "GOPATH",
+        "GOROOT",
+        "GOTOOLCHAIN",
+        "GOFLAGS",
+        "GOOS",
+        "GOARCH",
+        "CGO_ENABLED",
+        "CC",
+        "CXX",
+        "PKG_CONFIG_PATH"
+      ],
+      "outputs": []
+    },
+    "typecheck": {
+      "cache": false,
+      "passThroughEnv": [
+        "GOCACHE",
+        "GOMODCACHE",
+        "GOPATH",
+        "GOROOT",
+        "GOTOOLCHAIN",
+        "GOFLAGS",
+        "GOOS",
+        "GOARCH",
+        "CGO_ENABLED",
+        "CC",
+        "CXX",
+        "PKG_CONFIG_PATH"
+      ],
+      "outputs": []
+    },
+    "test": {
+      "cache": false,
+      "passThroughEnv": [
+        "GOCACHE",
+        "GOMODCACHE",
+        "GOPATH",
+        "GOROOT",
+        "GOTOOLCHAIN",
+        "GOFLAGS",
+        "GOOS",
+        "GOARCH",
+        "CGO_ENABLED",
+        "CC",
+        "CXX",
+        "PKG_CONFIG_PATH",
+        "DATABASE_URL",
+        "TRIMORA_*"
+      ],
+      "outputs": []
+    },
+    "test:race": {
+      "cache": false,
+      "passThroughEnv": [
+        "GOCACHE",
+        "GOMODCACHE",
+        "GOPATH",
+        "GOROOT",
+        "GOTOOLCHAIN",
+        "GOFLAGS",
+        "GOOS",
+        "GOARCH",
+        "CGO_ENABLED",
+        "CC",
+        "CXX",
+        "PKG_CONFIG_PATH",
+        "DATABASE_URL",
+        "TRIMORA_*"
+      ],
+      "outputs": []
+    },
+    "dev": {
+      "cache": false,
+      "passThroughEnv": [
+        "GOCACHE",
+        "GOMODCACHE",
+        "GOPATH",
+        "GOROOT",
+        "GOTOOLCHAIN",
+        "GOFLAGS",
+        "GOOS",
+        "GOARCH",
+        "CGO_ENABLED",
+        "CC",
+        "CXX",
+        "PKG_CONFIG_PATH",
+        "DATABASE_URL",
+        "TRIMORA_*"
+      ],
+      "persistent": true
+    },
+    "worker": {
+      "cache": false,
+      "passThroughEnv": [
+        "GOCACHE",
+        "GOMODCACHE",
+        "GOPATH",
+        "GOROOT",
+        "GOTOOLCHAIN",
+        "GOFLAGS",
+        "GOOS",
+        "GOARCH",
+        "CGO_ENABLED",
+        "CC",
+        "CXX",
+        "PKG_CONFIG_PATH",
+        "DATABASE_URL",
+        "TRIMORA_*"
+      ],
+      "persistent": true
+    },
+    "format": {
+      "cache": false,
+      "passThroughEnv": [
+        "GOCACHE",
+        "GOMODCACHE",
+        "GOPATH",
+        "GOROOT",
+        "GOTOOLCHAIN",
+        "GOFLAGS",
+        "GOOS",
+        "GOARCH",
+        "CGO_ENABLED",
+        "CC",
+        "CXX",
+        "PKG_CONFIG_PATH"
+      ],
+      "outputs": []
+    }
+  }
+}

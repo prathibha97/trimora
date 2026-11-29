@@ -1,10 +1,10 @@
 # Trimora — Go backend handoff
 
-This is the proposed v1 integration contract derived from the completed frontend. It is a design contract, not a claim that these endpoints exist. Build the Go service independently, then implement a remote `ImageService` adapter. The frontend currently instantiates only the mock.
+This is the proposed v1 integration contract derived from the completed frontend. It is a design contract, not a claim that these endpoints exist. Build the Go service in `apps/api` independently, then implement a remote `ImageService` adapter in `apps/web`. The frontend currently instantiates only the mock.
 
 ## Models and units
 
-The canonical frontend types live in `src/features/compression/types.ts`. MIME values are `image/jpeg`, `image/png`, `image/webp`. Sizes are integer bytes; dimensions are integer pixels; quality is an integer 10–100. HTTP timestamps are RFC3339 UTC; the adapter converts them into epoch milliseconds for UI timers. IDs are opaque strings. Filenames are sanitized on the server and `Content-Disposition` is attachment-safe.
+The canonical frontend types live in `apps/web/src/features/compression/types.ts`. MIME values are `image/jpeg`, `image/png`, `image/webp`. Sizes are integer bytes; dimensions are integer pixels; quality is an integer 10–100. HTTP timestamps are RFC3339 UTC; the adapter converts them into epoch milliseconds for UI timers. IDs are opaque strings. Filenames are sanitized on the server and `Content-Disposition` is attachment-safe.
 
 `GET /v1/capabilities` returns:
 

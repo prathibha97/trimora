@@ -66,8 +66,8 @@ The frontend is ready for review against a mock service. The Go backend will be 
 Use Node.js 24 LTS through the included `.nvmrc`, or a runtime satisfying `package.json` engines. npm is the package manager; commit lockfile changes with dependency updates.
 
 ```sh
-git clone https://github.com/prathibha97/image-compressor-pro.git
-cd image-compressor-pro
+git clone https://github.com/prathibha97/trimora.git
+cd trimora
 git switch dev
 nvm install
 nvm use

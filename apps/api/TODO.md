@@ -29,7 +29,7 @@ Work in order. Every phase has a concrete finish line. The source tags `TODO(P01
 
 **Edit:** [API entry point](cmd/api/main.go), [app](internal/app), [config](internal/config), [HTTP](internal/httpapi), [observability](internal/observability).
 
-- [ ] Parse and validate config from environment variables. Default local binding to `127.0.0.1:8080`; reject impossible limits and invalid durations, including session lifetimes too short for queue + cumulative processing/recovery + result expiry + 60s grace (ADR 0003).
+- [ ] Read and validate the current API environment/address with local defaults (`development`, `127.0.0.1:8080`). Add timeout, database, worker, image and auth configuration alongside the feature that consumes it; enforce their limits/lifetime budgets then.
 - [ ] Start `net/http` with explicit header/read/write/idle timeouts and a header-size limit.
 - [ ] Add `/healthz` and `/readyz`; readiness must reflect the dependencies actually required by the implemented stage.
 - [ ] Add `/v1/capabilities`, derived from config and demonstrated codec features. Initially advertise only proven formats and metadata behavior.
@@ -61,7 +61,7 @@ Work in order. Every phase has a concrete finish line. The source tags `TODO(P01
 
 - [ ] Add one PostgreSQL driver and one migration runner; record their commands. Start with `database/sql` and explicit SQL unless you have a measured reason to add an ORM.
 - [ ] Implement migrations for anonymous owners/sessions, jobs, and scoped idempotency, including constraints and indexes.
-- [ ] Implement the agreed accountless token issuer/validator. Hash random bearer tokens; expire them; test that owner A cannot read or mutate owner B's jobs.
+- [ ] Implement the agreed accountless token issuer/validator. Add its configuration and validate session TTL against queue + cumulative processing/recovery + result retention + 60s grace. Hash random bearer tokens; expire them; test that owner A cannot read or mutate owner B's jobs.
 - [ ] Implement private filesystem storage with server-generated keys, atomic writes, bounded streaming, path containment, and reader cleanup.
 - [ ] Parse multipart file + JSON settings with request/file/settings/count limits. Clean partial uploads on disconnect or validation failure.
 - [ ] Compute a replay fingerprint from file content and canonical validated settings. Scope keys to an owner; same key+payload returns the same job, changed payload returns 409.

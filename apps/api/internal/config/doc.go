@@ -1,7 +1,5 @@
-// Package config contains validated runtime configuration.
-// TODO(P01): Parse the planned environment variables in .env.example.
-// Validate positive limits, allowed origins, timeouts, and cross-field constraints.
-// TODO(P04): Require heartbeat interval < lease duration and a valid worker count.
-// TODO(P07): Require signing material and TLS-safe database settings outside development.
-// Do not silently load a .env file or print secret values.
+// Package config loads environment variables using caarlos0/env struct tags.
+// env names the variable; envDefault supplies its missing/empty default.
+// Validate checks application rules; feature-specific rules grow with consumers.
+// This package does not automatically load .env files or log secret values.
 package config

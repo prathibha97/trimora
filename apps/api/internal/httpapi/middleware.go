@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"github.com/prathibha97/trimora/apps/api/internal/config"
+
 	"github.com/prathibha97/trimora/apps/api/internal/scaffold"
 	"github.com/prathibha97/trimora/apps/api/internal/session"
 )

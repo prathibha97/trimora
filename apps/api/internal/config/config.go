@@ -1,74 +1,115 @@
 package config
 
 import (
+	"errors"
+	"fmt"
+	"net"
+	"strconv"
+	"strings"
 	"time"
 
-	"github.com/prathibha97/trimora/apps/api/internal/scaffold"
+	"github.com/caarlos0/env/v11"
 )
 
-// Config describes the planned settings in .env.example. It has no defaults yet.
-// Never log this entire struct: DatabaseURL and DownloadSigningKey are secrets.
+// Config holds the planned API settings. Only settings consumed by implemented
+// features have an effect. Never log the whole struct: it contains secrets.
 type Config struct {
-	Environment               string
-	HTTPAddr                  string
-	DatabaseURL               string
-	StorageDir                string
-	AllowedOrigins            []string
+	Environment               string   `env:"TRIMORA_ENV" envDefault:"development"`
+	HTTPAddr                  string   `env:"TRIMORA_HTTP_ADDR" envDefault:"127.0.0.1:8080"`
+	DatabaseURL               string   `env:"DATABASE_URL"`
+	StorageDir                string   `env:"TRIMORA_STORAGE_DIR" envDefault:".local/data"`
+	AllowedOrigins            []string `env:"TRIMORA_ALLOWED_ORIGINS" envDefault:"http://localhost:3000"`
 	Limits                    Limits
 	Worker                    Worker
 	HTTP                      HTTP
 	RateLimits                RateLimits
-	ResultTTL                 time.Duration
-	SessionTTL                time.Duration
-	CleanupInterval           time.Duration
-	ShutdownTimeout           time.Duration
-	SupportsMetadataRetention bool
-	DownloadSigningKey        string
+	ResultTTL                 time.Duration `env:"TRIMORA_RESULT_TTL" envDefault:"1h"`
+	SessionTTL                time.Duration `env:"TRIMORA_SESSION_TTL" envDefault:"2h"`
+	CleanupInterval           time.Duration `env:"TRIMORA_CLEANUP_INTERVAL" envDefault:"1m"`
+	ShutdownTimeout           time.Duration `env:"TRIMORA_SHUTDOWN_TIMEOUT" envDefault:"15s"`
+	SupportsMetadataRetention bool          `env:"TRIMORA_SUPPORTS_METADATA_RETENTION" envDefault:"false"`
+	DownloadSigningKey        string        `env:"TRIMORA_DOWNLOAD_SIGNING_KEY"`
 }
 
 type Limits struct {
-	MaxFiles           int
-	MaxFileBytes       int64
-	MaxInputPixels     int64
-	MaxOutputPixels    int64
-	MaxOutputDimension int
+	MaxFiles           int   `env:"TRIMORA_MAX_FILES" envDefault:"20"`
+	MaxFileBytes       int64 `env:"TRIMORA_MAX_FILE_BYTES" envDefault:"20971520"`
+	MaxInputPixels     int64 `env:"TRIMORA_MAX_INPUT_PIXELS" envDefault:"40000000"`
+	MaxOutputPixels    int64 `env:"TRIMORA_MAX_OUTPUT_PIXELS" envDefault:"40000000"`
+	MaxOutputDimension int   `env:"TRIMORA_MAX_OUTPUT_DIMENSION" envDefault:"8192"`
 }
 
 type Worker struct {
-	Concurrency       int
-	QueueTimeout      time.Duration
-	JobTimeout        time.Duration
-	LeaseDuration     time.Duration
-	HeartbeatInterval time.Duration
-	MaxAttempts       int
+	Concurrency       int           `env:"TRIMORA_WORKER_CONCURRENCY" envDefault:"2"`
+	QueueTimeout      time.Duration `env:"TRIMORA_QUEUE_TIMEOUT" envDefault:"5m"`
+	JobTimeout        time.Duration `env:"TRIMORA_JOB_TIMEOUT" envDefault:"60s"`
+	LeaseDuration     time.Duration `env:"TRIMORA_LEASE_DURATION" envDefault:"90s"`
+	HeartbeatInterval time.Duration `env:"TRIMORA_HEARTBEAT_INTERVAL" envDefault:"15s"`
+	MaxAttempts       int           `env:"TRIMORA_MAX_ATTEMPTS" envDefault:"3"`
 }
 
 type HTTP struct {
-	ReadHeaderTimeout time.Duration
-	ReadTimeout       time.Duration
-	WriteTimeout      time.Duration
-	IdleTimeout       time.Duration
-	MaxHeaderBytes    int
+	ReadHeaderTimeout time.Duration `env:"TRIMORA_HTTP_READ_HEADER_TIMEOUT" envDefault:"5s"`
+	ReadTimeout       time.Duration `env:"TRIMORA_HTTP_READ_TIMEOUT" envDefault:"30s"`
+	WriteTimeout      time.Duration `env:"TRIMORA_HTTP_WRITE_TIMEOUT" envDefault:"30s"`
+	IdleTimeout       time.Duration `env:"TRIMORA_HTTP_IDLE_TIMEOUT" envDefault:"60s"`
+	MaxHeaderBytes    int           `env:"TRIMORA_HTTP_MAX_HEADER_BYTES" envDefault:"1048576"`
 }
 
-// RateLimits is a P07 extension; add corresponding configuration keys when needed.
+// RateLimits holds the planned P07 quota settings; the limiter is still a stub.
 type RateLimits struct {
-	RequestsPerMinute int
-	MaxQueuedPerOwner int
-	MaxQueuedGlobal   int
+	RequestsPerMinute int `env:"TRIMORA_REQUESTS_PER_MINUTE" envDefault:"60"`
+	MaxQueuedPerOwner int `env:"TRIMORA_MAX_QUEUED_PER_OWNER" envDefault:"20"`
+	MaxQueuedGlobal   int `env:"TRIMORA_MAX_QUEUED_GLOBAL" envDefault:"200"`
 }
 
-// Load reads environment values, applies deliberate defaults, and calls Validate.
-// TODO(P01): Parse .env.example settings without silently loading files or printing secrets.
-// Test: missing required values, bad integers/durations, and explicit overrides.
+// Load lets env parse the tags below, then checks our application rules.
+// It reads the process environment; it does not load a .env file.
 func Load() (Config, error) {
-	return Config{}, scaffold.NotImplemented("config.Load")
+	cfg, err := env.ParseAs[Config]()
+	if err != nil {
+		// Parser errors can contain raw input. Report the field without leaking it.
+		var parseError env.ParseError
+		if errors.As(err, &parseError) {
+			return Config{}, fmt.Errorf("invalid value for configuration field %s", parseError.Name)
+		}
+		return Config{}, fmt.Errorf("could not parse environment configuration; check the Config tags")
+	}
+
+	cfg.Environment = strings.TrimSpace(cfg.Environment)
+	cfg.HTTPAddr = strings.TrimSpace(cfg.HTTPAddr)
+	// Clean comma-separated origin entries without changing secret strings.
+	origins := []string{}
+	for _, origin := range cfg.AllowedOrigins {
+		if origin = strings.TrimSpace(origin); origin != "" {
+			origins = append(origins, origin)
+		}
+	}
+	cfg.AllowedOrigins = origins
+
+	if err := Validate(cfg); err != nil {
+		return Config{}, err
+	}
+	return cfg, nil
 }
 
-// Validate rejects invalid values and incompatible limits before startup.
-// TODO(P01): Check HTTP, pixel/byte limits, owner lifetime, deadlines, and origins.
-// TODO(P07): Require production-safe database/signing settings; do not log their values.
-// Test: zero/negative limits, heartbeat >= lease, and session TTL too short for jobs/results.
+// Validate rejects settings that cannot be used by this API.
 func Validate(cfg Config) error {
-	return scaffold.NotImplemented("config.Validate")
+	switch cfg.Environment {
+	case "development", "staging", "production":
+		// Supported environments.
+	default:
+		return fmt.Errorf("TRIMORA_ENV must be development, staging, or production")
+	}
+
+	// SplitHostPort handles both localhost:8080 and [::1]:8080.
+	host, port, err := net.SplitHostPort(cfg.HTTPAddr)
+	if err != nil || host == "" {
+		return fmt.Errorf("TRIMORA_HTTP_ADDR must include a host and port, for example 127.0.0.1:8080")
+	}
+	portNumber, err := strconv.Atoi(port)
+	if err != nil || portNumber < 1 || portNumber > 65535 {
+		return fmt.Errorf("TRIMORA_HTTP_ADDR port must be between 1 and 65535")
+	}
+	return nil
 }

@@ -31,7 +31,7 @@ rg 'TODO\(P[0-9]+' cmd internal
 
 The first two commands compile/check the scaffold; there are no behavior tests yet. `make build` builds both entry points. `make run-api` starts the current API without a watcher; `make run-worker` still exits until its startup TODOs are implemented.
 
-`.env.example` lists planned settings. Nothing reads it yet. During P01, decide how your shell or development launcher supplies environment variables, then implement config parsing and validation. Never commit a real `.env` file.
+`.env.example` documents all planned configuration settings. `config.Load` reads process environment variables and validates them; it does not automatically read `.env`. Add future configuration alongside its feature. Never commit a real `.env` file.
 
 ## Folder map
 
@@ -91,3 +91,17 @@ From the repository root run `npm run dev:api`, or run `make dev` from `apps/api
 `.air.toml` builds `cmd/api`, watches Go/module/checksum files inside `apps/api`, and restarts the API after edits. Test files, fixtures, frontend files and generated output do not trigger rebuilds. Temporary binaries/logs live in ignored `.local/air`; failed builds stop the old binary to avoid serving stale code. Ctrl-C stops the watcher and API. Interrupt is sent before the 2-second forced-stop deadline; graceful HTTP draining remains a P01 implementation task. Restart the command after changing Air's own config or the root go.work file.
 
 Air does not load `.env` automatically in this configuration; supply environment values explicitly until config.Load is implemented. Hot reload is for development only. See the [Air documentation](https://github.com/air-verse/air).
+
+## Reading the configuration code
+
+`Config` uses [caarlos0/env](https://github.com/caarlos0/env) to keep the variable name and default beside each field:
+
+```go
+Environment string `env:"TRIMORA_ENV" envDefault:"development"`
+```
+
+1. `env` identifies the environment variable; `envDefault` supplies the value when it is missing or empty.
+2. `env.ParseAs[Config]()` handles strings, integers, durations, booleans, slices and nested structs.
+3. `Load` cleans address/origin whitespace and calls `Validate` for our application rules. Parsing errors name the field without logging raw values.
+
+All 30 variables remain documented in `.env.example`. It is an example, not an automatically loaded file. No custom parsing helpers remain. Positive limits, required persistence settings and lifetime/lease constraints still need validation with their consuming features; loading a setting does not enable enforcement.

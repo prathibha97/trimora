@@ -1,6 +1,6 @@
 {
   "review_date": "2026-11-30",
-  "baseline_commit": "54b3ee2",
+  "baseline_commit": "3727a73",
   "scope": "Dependency declarations plus local notice evidence; not a complete release SBOM or legal compatibility certification. Platform optional packages are lockfile alternatives, not all installed artifacts. Go family detection is a review aid, not an SPDX conclusion. Native release-specific dependency graphs remain T014/T061.",
   "javascript": [
     {
@@ -8558,6 +8558,18 @@
         {
           "path": "LICENSE",
           "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+        }
+      ]
+    },
+    {
+      "module": "github.com/caarlos0/env/v11",
+      "version": "v11.4.2",
+      "scope": "declared requirement (not necessarily linked into API)",
+      "license_family": "MIT",
+      "notice_files": [
+        {
+          "path": "LICENSE.md",
+          "sha256": "95e283476b9c660ebca2bb1fcb8132edbf5c55608e6128b7b35dbbc471eac8ff"
         }
       ]
     },

@@ -10,7 +10,7 @@ Third-party code, fonts, native binaries, generated components and upstream copy
 
 ## Current dependency baseline
 
-`dependency-license-inventory.json` records **788 npm package-lock entries** and **48 declared Go module requirements**, including tooling/optional platform packages. These counts are not a count of deployed runtime libraries. The inventory uses lockfile license declarations and matching installed package metadata to fill missing declarations, plus local Go notice filenames and hashes. BSD-family inference is a review aid rather than a definitive SPDX classification. It does not prove that every source file, embedded asset or native dependency shares the package's headline license.
+`dependency-license-inventory.json` records **788 npm package-lock entries** and **49 declared Go module requirements**, including tooling/optional platform packages. These counts are not a count of deployed runtime libraries. The inventory uses lockfile license declarations and matching installed package metadata to fill missing declarations, plus local Go notice filenames and hashes. BSD-family inference is a review aid rather than a definitive SPDX classification. It does not prove that every source file, embedded asset or native dependency shares the package's headline license.
 
 The 61 npm entries missing a lockfile license declaration were resolved from installed package.json files with matching versions. No package-level license declaration remains unknown in that snapshot. Exact notices, actual runtime reachability and platform-native component coverage must still be checked at packaging time.
 
@@ -69,3 +69,7 @@ python3 scripts/license-inventory.py
 Run after installing the locked JavaScript dependencies and downloading the declared Go dependencies. The script does not download them; missing local evidence remains explicit. It uses only Python's standard library plus `go env`/`git` metadata. Re-run when lockfiles or Go versions change; review JSON diffs and exact upstream notices, not only heuristic family labels.
 
 T006 is complete when the owner-selected root license, baseline inventory, candidate license boundaries and implementation/release follow-up obligations are recorded. It is **not** the codec-selection task or certification that every future executable/container is compliant.
+
+## Configuration dependency update
+
+The configuration loader now imports `github.com/caarlos0/env/v11` at `v11.4.2` (MIT, verified from the downloaded module LICENSE). Preserve its upstream copyright/license in distributed runtime notices. The refreshed inventory includes 49 declared Go requirements; the original T006 baseline had 48 before this addition. This changes the dependency inventory, not the pending native-codec or release-artifact review requirements.

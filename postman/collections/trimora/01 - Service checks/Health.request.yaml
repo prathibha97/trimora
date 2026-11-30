@@ -1,0 +1,11 @@
+$kind: http-request
+description: Health
+url: "{{base_url}}/healthz"
+method: GET
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: pm.test("HTTP 200", () => pm.response.to.have.status(200));
+    language: text/javascript
+order: 1000

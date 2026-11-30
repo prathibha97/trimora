@@ -1,0 +1,3 @@
+$kind: collection
+description: "Run this folder together in Runner to chain the transient token and job ID. Manual Send: enable use_vault and grant script Vault access. Guest cookie jar is disabled; verify it remains disabled after import/migration."
+order: 2000

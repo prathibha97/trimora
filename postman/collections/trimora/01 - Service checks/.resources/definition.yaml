@@ -1,0 +1,3 @@
+$kind: collection
+description: Safe first checks. These should pass after P01; no server exists yet.
+order: 1000

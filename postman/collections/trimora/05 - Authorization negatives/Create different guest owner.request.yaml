@@ -1,0 +1,15 @@
+$kind: http-request
+description: Create different guest owner
+url: "{{base_url}}/v1/sessions"
+method: POST
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 201", () => pm.response.to.have.status(201));
+      if(pm.response.code===201) pm.variables.set("other_guest_token",pm.response.json().token);
+    language: text/javascript
+settings:
+  disableCookies: true
+order: 3000

@@ -1,0 +1,17 @@
+$kind: http-request
+description: Destructive. Only 204 acknowledges removed bytes. 503 deletion_pending means access revoked, physical cleanup pending; retry DELETE.
+url: "{{base_url}}/v1/jobs/{{guest_job_id}}"
+method: DELETE
+auth:
+  type: bearer
+  credentials:
+    token: "{{guest_token}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 204", () => pm.response.to.have.status(204));
+      pm.test("Empty body", () => pm.expect(pm.response.text()).to.equal(""));
+    language: text/javascript
+settings:
+  disableCookies: true
+order: 4000

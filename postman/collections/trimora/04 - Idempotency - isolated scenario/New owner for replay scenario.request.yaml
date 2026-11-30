@@ -1,0 +1,15 @@
+$kind: http-request
+description: New owner for replay scenario
+url: "{{base_url}}/v1/sessions"
+method: POST
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 201", () => pm.response.to.have.status(201));
+      if(pm.response.code === 201) { const b=pm.response.json(); pm.test("Opaque token and expiry", () => {pm.expect(b.token).to.be.a("string").and.not.empty; pm.expect(Date.parse(b.expiresAt)).not.to.be.NaN;}); pm.variables.set("guest_token", b.token); if(pm.environment.get("use_vault") === "true") await pm.vault.set("trimora_guest_token",b.token); }
+    language: text/javascript
+settings:
+  disableCookies: true
+order: 1000

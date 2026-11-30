@@ -1,0 +1,4 @@
+# Local test credentials, responses, and image uploads
+*.local.*
+reports/
+uploads/

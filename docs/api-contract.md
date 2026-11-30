@@ -169,3 +169,7 @@ The server chooses safe public messages and keeps internal errors in structured 
 7. Run all frontend scenarios against the Go service, including orientation, alpha, corrupt/animated files, duplicate names, expiry, and mixed batches.
 
 Accounts are optional at free launch; billing remains deferred. Keep quota policies configurable so optional subscriptions can be added later.
+
+## Postman testing artifacts
+
+See [the testing toolkit](../postman/README.md) for importable requests, sample responses and assertions. Cookie-authenticated unsafe requests use `X-CSRF-Token: <session-bound token>` plus exact Origin validation; this defines the header convention for ADR 0006. Artifacts describe planned behavior, not live verification.

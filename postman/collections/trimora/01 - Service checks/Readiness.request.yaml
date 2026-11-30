@@ -1,0 +1,11 @@
+$kind: http-request
+description: 200 when required dependencies are ready; 503 is a failure to investigate, not a passing readiness result.
+url: "{{base_url}}/readyz"
+method: GET
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: pm.test("HTTP 200", () => pm.response.to.have.status(200));
+    language: text/javascript
+order: 2000

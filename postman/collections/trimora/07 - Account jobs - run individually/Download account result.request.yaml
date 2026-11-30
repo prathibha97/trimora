@@ -1,0 +1,14 @@
+$kind: http-request
+description: Download account result
+url: "{{base_url}}/v1/jobs/{{account_job_id}}/download"
+method: GET
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      pm.test("Not cached", () => pm.expect(pm.response.headers.get("Cache-Control") || "").to.include("no-store"));
+      pm.test("Image response",()=>pm.expect(pm.response.headers.get("Content-Type") || "").to.match(/^image\//));
+    language: text/javascript
+order: 3000

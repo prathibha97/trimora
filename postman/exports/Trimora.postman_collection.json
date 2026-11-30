@@ -1,0 +1,1421 @@
+{
+  "info": {
+    "_postman_id": "e56c84d0-96fc-475f-ba62-cff20b24e5fd",
+    "name": "Trimora API - implementation toolkit",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Planned contract tests, not verified live behavior. Source: docs/api-contract.md and ADR 0003/0006. Run folders selectively; OAuth and lifecycle requests have prerequisites. 501 is intentionally a failing contract test until implemented. No credentials or image contents included. See postman/README.md."
+  },
+  "auth": {
+    "type": "noauth"
+  },
+  "variable": [
+    {
+      "key": "idempotency_key",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "guest_job_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "account_job_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "expired_job_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "provider",
+      "value": "google",
+      "type": "string"
+    },
+    {
+      "key": "image_path",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "oauth_code",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "oauth_state",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Runtime chaining works within one Runner execution; optional Vault supports manual Send.",
+          "if (pm.environment.get(\"use_vault\") === \"true\") {",
+          " for (const key of [\"guest_token\",\"guest_job_id\",\"account_job_id\",\"csrf_token\"]) {",
+          "  const value = await pm.vault.get(\"trimora_\"+key);",
+          "  if(value) pm.variables.set(key,value);",
+          " }",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "01 - Service checks",
+      "description": "Safe first checks. These should pass after P01; no server exists yet.",
+      "item": [
+        {
+          "name": "Health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/healthz",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Health"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Readiness",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/readyz",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "200 when required dependencies are ready; 503 is a failure to investigate, not a passing readiness result."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Capabilities",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/v1/capabilities",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Capabilities"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"JSON response\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "pm.test(\"Configured capabilities\", () => { const b=pm.response.json(); [\"inputFormats\",\"outputFormats\"].forEach(k=>pm.expect(b[k]).to.be.an(\"array\").and.not.empty); [\"maxFiles\",\"maxFileBytes\",\"maxPixels\",\"maxOutputDimension\",\"retentionSeconds\"].forEach(k=>pm.expect(b[k]).to.be.above(0)); pm.expect(b.supportsMetadataRetention).to.be.a(\"boolean\"); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 - Guest job creation",
+      "description": "Run this folder together in Runner to chain the transient token and job ID. Manual Send: enable use_vault and grant script Vault access. Guest cookie jar is disabled; verify it remains disabled after import/migration.",
+      "item": [
+        {
+          "name": "Create guest session",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{base_url}}/v1/sessions",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Create guest session"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"JSON response\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "pm.test(\"Not cached\", () => pm.expect(pm.response.headers.get(\"Cache-Control\") || \"\").to.include(\"no-store\"));",
+                  "if(pm.response.code === 201) { const b=pm.response.json(); pm.test(\"Opaque token and expiry\", () => {pm.expect(b.token).to.be.a(\"string\").and.not.empty; pm.expect(Date.parse(b.expiresAt)).not.to.be.NaN;}); pm.variables.set(\"guest_token\", b.token); if(pm.environment.get(\"use_vault\") === \"true\") await pm.vault.set(\"trimora_guest_token\",b.token); }"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "response": [
+            {
+              "name": "Example - guest session (illustrative, not a credential)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": "{{base_url}}/v1/sessions",
+                "auth": {
+                  "type": "noauth"
+                },
+                "description": "Create guest session"
+              },
+              "status": "Created",
+              "code": 201,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "Cache-Control",
+                  "value": "no-store"
+                }
+              ],
+              "body": "{\n  \"token\": \"EXAMPLE_NOT_A_VALID_TOKEN\",\n  \"expiresAt\": \"2026-12-01T02:00:00Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Create image job",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idempotency_key}}"
+              }
+            ],
+            "url": "{{base_url}}/v1/jobs",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{guest_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Create image job",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "{{image_path}}",
+                  "description": "Choose one local JPEG, PNG or WebP file in Postman; keep the same file for replay/conflict requests."
+                },
+                {
+                  "key": "settings",
+                  "type": "text",
+                  "value": "{\"format\": \"image/webp\", \"quality\": 80, \"backgroundColor\": \"#ffffff\", \"metadata\": \"remove\", \"resize\": {\"mode\": \"custom\", \"width\": 1200, \"height\": null, \"keepAspectRatio\": true, \"allowUpscale\": false}}",
+                  "contentType": "application/json"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get(\"idempotency_key\")) pm.variables.set(\"idempotency_key\", \"postman:\" + pm.variables.replaceIn(\"{{$guid}}\") + \":1\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 202\", () => pm.response.to.have.status(202));",
+                  "pm.test(\"JSON response\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "pm.test(\"Job shape and server state\", () => { const b=pm.response.json(); pm.expect(b.id).to.be.a(\"string\").and.not.empty; pm.expect([\"queued\",\"processing\",\"completed\",\"failed\",\"canceled\",\"expired\"]).to.include(b.status); pm.expect(b).to.have.property(\"result\"); pm.expect(b).to.have.property(\"error\"); if(b.progress !== null) pm.expect(b.progress).to.be.within(0,100); if(b.status === \"completed\") { pm.expect(b.result.bytes).to.be.a(\"number\"); pm.expect(b.result.url).to.be.a(\"string\"); pm.expect(Date.parse(b.result.expiresAt)).not.to.be.NaN; } });",
+                  "if(pm.response.code === 202) { const b=pm.response.json(); pm.variables.set(\"guest_job_id\",b.id); if(pm.environment.get(\"use_vault\") === \"true\") await pm.vault.set(\"trimora_guest_job_id\",b.id); pm.test(\"Location references job\", () => pm.expect(pm.response.headers.get(\"Location\")).to.include(\"/v1/jobs/\"+b.id)); }"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "response": [
+            {
+              "name": "Example - queued image",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "{{idempotency_key}}"
+                  }
+                ],
+                "url": "{{base_url}}/v1/jobs",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{guest_token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "description": "Create image job",
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "file",
+                      "type": "file",
+                      "src": "{{image_path}}",
+                      "description": "Choose one local JPEG, PNG or WebP file in Postman; keep the same file for replay/conflict requests."
+                    },
+                    {
+                      "key": "settings",
+                      "type": "text",
+                      "value": "{\"format\": \"image/webp\", \"quality\": 80, \"backgroundColor\": \"#ffffff\", \"metadata\": \"remove\", \"resize\": {\"mode\": \"custom\", \"width\": 1200, \"height\": null, \"keepAspectRatio\": true, \"allowUpscale\": false}}",
+                      "contentType": "application/json"
+                    }
+                  ]
+                }
+              },
+              "status": "Accepted",
+              "code": 202,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "Location",
+                  "value": "/v1/jobs/job_example"
+                }
+              ],
+              "body": "{\n  \"id\": \"job_example\",\n  \"status\": \"queued\",\n  \"progress\": 0,\n  \"result\": null,\n  \"error\": null\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 - Guest lifecycle - run individually",
+      "description": "Requires guest token/job ID from folder 02. Poll until completed before Download. Cancel/Delete mutate state; choose the operation you intend. Running the whole folder is not a passing happy-path suite.",
+      "item": [
+        {
+          "name": "Poll job",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/v1/jobs/{{guest_job_id}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{guest_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Poll job"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"JSON response\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "pm.test(\"Job shape and server state\", () => { const b=pm.response.json(); pm.expect(b.id).to.be.a(\"string\").and.not.empty; pm.expect([\"queued\",\"processing\",\"completed\",\"failed\",\"canceled\",\"expired\"]).to.include(b.status); pm.expect(b).to.have.property(\"result\"); pm.expect(b).to.have.property(\"error\"); if(b.progress !== null) pm.expect(b.progress).to.be.within(0,100); if(b.status === \"completed\") { pm.expect(b.result.bytes).to.be.a(\"number\"); pm.expect(b.result.url).to.be.a(\"string\"); pm.expect(Date.parse(b.result.expiresAt)).not.to.be.NaN; } });"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Download completed image",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/v1/jobs/{{guest_job_id}}/download",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{guest_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Requires completed, unexpired job. Use Send and Download to save output. An unfinished job is not expected to return 200 here."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Not cached\", () => pm.expect(pm.response.headers.get(\"Cache-Control\") || \"\").to.include(\"no-store\"));",
+                  "pm.test(\"Image bytes not error JSON\", () => {pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.match(/^image\\/(jpeg|png|webp)(;|$)/); pm.expect(pm.response.responseSize).to.be.above(0);});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Cancel queued or processing job",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{base_url}}/v1/jobs/{{guest_job_id}}/cancel",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{guest_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Idempotent durable cancellation; completion may win the race. Inspect returned state."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"JSON response\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "pm.test(\"Job shape and server state\", () => { const b=pm.response.json(); pm.expect(b.id).to.be.a(\"string\").and.not.empty; pm.expect([\"queued\",\"processing\",\"completed\",\"failed\",\"canceled\",\"expired\"]).to.include(b.status); pm.expect(b).to.have.property(\"result\"); pm.expect(b).to.have.property(\"error\"); if(b.progress !== null) pm.expect(b.progress).to.be.within(0,100); if(b.status === \"completed\") { pm.expect(b.result.bytes).to.be.a(\"number\"); pm.expect(b.result.url).to.be.a(\"string\"); pm.expect(Date.parse(b.result.expiresAt)).not.to.be.NaN; } });"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Delete job and bytes",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{base_url}}/v1/jobs/{{guest_job_id}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{guest_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Destructive. Only 204 acknowledges removed bytes. 503 deletion_pending means access revoked, physical cleanup pending; retry DELETE."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+                  "pm.test(\"Empty body\", () => pm.expect(pm.response.text()).to.equal(\"\"));"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Repeat deletion",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{base_url}}/v1/jobs/{{guest_job_id}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{guest_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Repeat deletion"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 - Idempotency - isolated scenario",
+      "description": "Choose the same file in all three requests and run this folder together. Keep resulting job independent from lifecycle tests. Runtime variables are not exported.",
+      "item": [
+        {
+          "name": "New owner for replay scenario",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{base_url}}/v1/sessions",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "New owner for replay scenario"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "if(pm.response.code === 201) { const b=pm.response.json(); pm.test(\"Opaque token and expiry\", () => {pm.expect(b.token).to.be.a(\"string\").and.not.empty; pm.expect(Date.parse(b.expiresAt)).not.to.be.NaN;}); pm.variables.set(\"guest_token\", b.token); if(pm.environment.get(\"use_vault\") === \"true\") await pm.vault.set(\"trimora_guest_token\",b.token); }"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Initial idempotent upload",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idempotency_key}}"
+              }
+            ],
+            "url": "{{base_url}}/v1/jobs",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{guest_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Initial idempotent upload",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "{{image_path}}",
+                  "description": "Choose one local JPEG, PNG or WebP file in Postman; keep the same file for replay/conflict requests."
+                },
+                {
+                  "key": "settings",
+                  "type": "text",
+                  "value": "{\"format\": \"image/webp\", \"quality\": 80, \"backgroundColor\": \"#ffffff\", \"metadata\": \"remove\", \"resize\": {\"mode\": \"custom\", \"width\": 1200, \"height\": null, \"keepAspectRatio\": true, \"allowUpscale\": false}}",
+                  "contentType": "application/json"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"idempotency_key\",\"postman:\"+pm.variables.replaceIn(\"{{$guid}}\")+\":1\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 202\", () => pm.response.to.have.status(202));",
+                  "if(pm.response.code===202) pm.variables.set(\"replay_job_id\",pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Replay identical upload",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idempotency_key}}"
+              }
+            ],
+            "url": "{{base_url}}/v1/jobs",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{guest_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "202 follows current create contract. Update with contract if implementation specifies a distinct replay status.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "{{image_path}}",
+                  "description": "Choose one local JPEG, PNG or WebP file in Postman; keep the same file for replay/conflict requests."
+                },
+                {
+                  "key": "settings",
+                  "type": "text",
+                  "value": "{\"format\": \"image/webp\", \"quality\": 80, \"backgroundColor\": \"#ffffff\", \"metadata\": \"remove\", \"resize\": {\"mode\": \"custom\", \"width\": 1200, \"height\": null, \"keepAspectRatio\": true, \"allowUpscale\": false}}",
+                  "contentType": "application/json"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 202\", () => pm.response.to.have.status(202));",
+                  "pm.test(\"Same job returned\", () => pm.expect(pm.response.json().id).to.equal(pm.variables.get(\"replay_job_id\")));"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Conflicting settings same key",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idempotency_key}}"
+              }
+            ],
+            "url": "{{base_url}}/v1/jobs",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{guest_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Conflicting settings same key",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "{{image_path}}",
+                  "description": "Choose one local JPEG, PNG or WebP file in Postman; keep the same file for replay/conflict requests."
+                },
+                {
+                  "key": "settings",
+                  "type": "text",
+                  "value": "{\"format\": \"image/webp\", \"quality\": 60, \"backgroundColor\": \"#ffffff\", \"metadata\": \"remove\", \"resize\": {\"mode\": \"custom\", \"width\": 1200, \"height\": null, \"keepAspectRatio\": true, \"allowUpscale\": false}}",
+                  "contentType": "application/json"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Error envelope\", () => { const b=pm.response.json(); pm.expect(b.error.code).to.be.a(\"string\"); pm.expect(b.error.message).to.be.a(\"string\"); });",
+                  "pm.test(\"Conflict code\",()=>pm.expect(pm.response.json().error.code).to.equal(\"idempotency_conflict\"));"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "response": [
+            {
+              "name": "Example - expected error",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "{{idempotency_key}}"
+                  }
+                ],
+                "url": "{{base_url}}/v1/jobs",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{guest_token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "description": "Conflicting settings same key",
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "file",
+                      "type": "file",
+                      "src": "{{image_path}}",
+                      "description": "Choose one local JPEG, PNG or WebP file in Postman; keep the same file for replay/conflict requests."
+                    },
+                    {
+                      "key": "settings",
+                      "type": "text",
+                      "value": "{\"format\": \"image/webp\", \"quality\": 60, \"backgroundColor\": \"#ffffff\", \"metadata\": \"remove\", \"resize\": {\"mode\": \"custom\", \"width\": 1200, \"height\": null, \"keepAspectRatio\": true, \"allowUpscale\": false}}",
+                      "contentType": "application/json"
+                    }
+                  ]
+                }
+              },
+              "status": "Conflict",
+              "code": 409,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"idempotency_conflict\",\n    \"message\": \"Idempotency key was used for a different payload.\",\n    \"requestId\": \"req_example\"\n  }\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "05 - Authorization negatives",
+      "description": "Run with the prerequisites specified per request. Missing-auth request disables cookies; other-owner test creates a second owner transiently.",
+      "item": [
+        {
+          "name": "Missing credentials",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/v1/jobs/{{guest_job_id}}",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Missing credentials"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Error envelope\", () => { const b=pm.response.json(); pm.expect(b.error.code).to.be.a(\"string\"); pm.expect(b.error.message).to.be.a(\"string\"); });",
+                  "pm.test(\"Bearer challenge\",()=>pm.expect(pm.response.headers.get(\"WWW-Authenticate\") || \"\").to.include(\"Bearer\"));"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "response": [
+            {
+              "name": "Example - expected error",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": "{{base_url}}/v1/jobs/{{guest_job_id}}",
+                "auth": {
+                  "type": "noauth"
+                },
+                "description": "Missing credentials"
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"unauthorized\",\n    \"message\": \"Authentication required.\",\n    \"requestId\": \"req_example\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Malformed bearer",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer intentionally-invalid"
+              }
+            ],
+            "url": "{{base_url}}/v1/jobs/{{guest_job_id}}",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Malformed bearer"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Error envelope\", () => { const b=pm.response.json(); pm.expect(b.error.code).to.be.a(\"string\"); pm.expect(b.error.message).to.be.a(\"string\"); });"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Create different guest owner",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{base_url}}/v1/sessions",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Create different guest owner"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "if(pm.response.code===201) pm.variables.set(\"other_guest_token\",pm.response.json().token);"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Foreign owner cannot read job",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{other_guest_token}}"
+              }
+            ],
+            "url": "{{base_url}}/v1/jobs/{{guest_job_id}}",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Requires a known live job owned by the original guest. Run immediately after creating the different owner; this request uses only that second token."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Error envelope\", () => { const b=pm.response.json(); pm.expect(b.error.code).to.be.a(\"string\"); pm.expect(b.error.message).to.be.a(\"string\"); });",
+                  "pm.test(\"No ownership disclosure\",()=>pm.expect(pm.response.json().error.code).to.equal(\"job_not_found\"));"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Foreign owner cannot delete job",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{other_guest_token}}"
+              }
+            ],
+            "url": "{{base_url}}/v1/jobs/{{guest_job_id}}",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Foreign owner cannot delete job"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Error envelope\", () => { const b=pm.response.json(); pm.expect(b.error.code).to.be.a(\"string\"); pm.expect(b.error.message).to.be.a(\"string\"); });"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Expired result",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/v1/jobs/{{expired_job_id}}/download",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{guest_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Fixture-dependent: set expired_job_id to an expired result of the current live guest owner. Do not run without seeded expiry or a controlled-clock test setup."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 410\", () => pm.response.to.have.status(410));",
+                  "pm.test(\"Error envelope\", () => { const b=pm.response.json(); pm.expect(b.error.code).to.be.a(\"string\"); pm.expect(b.error.message).to.be.a(\"string\"); });",
+                  "pm.test(\"Expired code\",()=>pm.expect(pm.response.json().error.code).to.equal(\"expired\"));"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 - Account auth - browser-assisted",
+      "description": "Use an HTTPS same-origin proxy in base_url, not the direct API, for production-cookie tests. Login/callback are manual protocol inspection requests, not an OAuth automation suite. Disable redirects. Complete real sign-in in a browser and securely transfer that local session into Postman cookie jar (or use supported browser cookie sync). Never export cookies, codes, or secrets.",
+      "item": [
+        {
+          "name": "Start google login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{web_origin}}"
+              }
+            ],
+            "url": "{{base_url}}/v1/auth/google/login",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Login initiation only. Callback/browser binding requires the same browser transaction cookie. Do not follow this redirect automatically or expect this request alone to sign Postman in."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 303\", () => pm.response.to.have.status(303));",
+                  "pm.test(\"Provider redirect\",()=>pm.expect(pm.response.headers.get(\"Location\")).to.match(/^https:\\/\\//));"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Start github login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{web_origin}}"
+              }
+            ],
+            "url": "{{base_url}}/v1/auth/github/login",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Login initiation only. Callback/browser binding requires the same browser transaction cookie. Do not follow this redirect automatically or expect this request alone to sign Postman in."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 303\", () => pm.response.to.have.status(303));",
+                  "pm.test(\"Provider redirect\",()=>pm.expect(pm.response.headers.get(\"Location\")).to.match(/^https:\\/\\//));"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Callback inspection - one-use browser transaction",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/v1/auth/{{provider}}/callback?code={{oauth_code}}&state={{oauth_state}}",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Manual only. Supply fresh one-use code/state from your OWN local flow and matching transaction cookie; otherwise rejection is correct. Never commit these values. Callback replay should fail; error status is not frozen yet."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 303\", () => pm.response.to.have.status(303));",
+                  "pm.test(\"Local redirect\",()=>pm.expect(pm.response.headers.get(\"Location\")).to.match(/^\\/(?!\\/)/));"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Current account",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/v1/auth/me",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Current account"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"JSON response\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "pm.test(\"Not cached\", () => pm.expect(pm.response.headers.get(\"Cache-Control\") || \"\").to.include(\"no-store\"));",
+                  "pm.test(\"Minimal account shape\",()=>{const b=pm.response.json();pm.expect(b.user.id).to.be.a(\"string\");pm.expect(b.user.displayName).to.be.a(\"string\");pm.expect(Date.parse(b.session.expiresAt)).not.to.be.NaN;});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get account CSRF token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/v1/auth/csrf",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Get account CSRF token"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"JSON response\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "pm.test(\"Not cached\", () => pm.expect(pm.response.headers.get(\"Cache-Control\") || \"\").to.include(\"no-store\"));",
+                  "if(pm.response.code===200){const b=pm.response.json();pm.test(\"CSRF token\",()=>pm.expect(b.csrfToken).to.be.a(\"string\").and.not.empty);pm.variables.set(\"csrf_token\",b.csrfToken);if(pm.environment.get(\"use_vault\")===\"true\") await pm.vault.set(\"trimora_csrf_token\",b.csrfToken);}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "07 - Account jobs - run individually",
+      "description": "Requires account cookie jar, CSRF token, and exact web_origin. No guest Authorization header. X-CSRF-Token is the testing convention defined alongside this collection; implement it at the HTTP boundary.",
+      "item": [
+        {
+          "name": "Create account image job",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{web_origin}}"
+              },
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrf_token}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idempotency_key}}"
+              }
+            ],
+            "url": "{{base_url}}/v1/jobs",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Create account image job",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "{{image_path}}",
+                  "description": "Choose one local JPEG, PNG or WebP file in Postman; keep the same file for replay/conflict requests."
+                },
+                {
+                  "key": "settings",
+                  "type": "text",
+                  "value": "{\"format\": \"image/webp\", \"quality\": 80, \"backgroundColor\": \"#ffffff\", \"metadata\": \"remove\", \"resize\": {\"mode\": \"custom\", \"width\": 1200, \"height\": null, \"keepAspectRatio\": true, \"allowUpscale\": false}}",
+                  "contentType": "application/json"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get(\"idempotency_key\")) pm.variables.set(\"idempotency_key\", \"postman:\" + pm.variables.replaceIn(\"{{$guid}}\") + \":1\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 202\", () => pm.response.to.have.status(202));",
+                  "pm.test(\"JSON response\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "pm.test(\"Job shape and server state\", () => { const b=pm.response.json(); pm.expect(b.id).to.be.a(\"string\").and.not.empty; pm.expect([\"queued\",\"processing\",\"completed\",\"failed\",\"canceled\",\"expired\"]).to.include(b.status); pm.expect(b).to.have.property(\"result\"); pm.expect(b).to.have.property(\"error\"); if(b.progress !== null) pm.expect(b.progress).to.be.within(0,100); if(b.status === \"completed\") { pm.expect(b.result.bytes).to.be.a(\"number\"); pm.expect(b.result.url).to.be.a(\"string\"); pm.expect(Date.parse(b.result.expiresAt)).not.to.be.NaN; } });",
+                  "if(pm.response.code===202) {pm.variables.set(\"account_job_id\",pm.response.json().id);if(pm.environment.get(\"use_vault\")===\"true\") await pm.vault.set(\"trimora_account_job_id\",pm.response.json().id);}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Poll account job",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/v1/jobs/{{account_job_id}}",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Poll account job"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"JSON response\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "pm.test(\"Job shape and server state\", () => { const b=pm.response.json(); pm.expect(b.id).to.be.a(\"string\").and.not.empty; pm.expect([\"queued\",\"processing\",\"completed\",\"failed\",\"canceled\",\"expired\"]).to.include(b.status); pm.expect(b).to.have.property(\"result\"); pm.expect(b).to.have.property(\"error\"); if(b.progress !== null) pm.expect(b.progress).to.be.within(0,100); if(b.status === \"completed\") { pm.expect(b.result.bytes).to.be.a(\"number\"); pm.expect(b.result.url).to.be.a(\"string\"); pm.expect(Date.parse(b.result.expiresAt)).not.to.be.NaN; } });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Download account result",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/v1/jobs/{{account_job_id}}/download",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Download account result"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Not cached\", () => pm.expect(pm.response.headers.get(\"Cache-Control\") || \"\").to.include(\"no-store\"));",
+                  "pm.test(\"Image response\",()=>pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.match(/^image\\//));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cancel account job",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{web_origin}}"
+              },
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrf_token}}"
+              }
+            ],
+            "url": "{{base_url}}/v1/jobs/{{account_job_id}}/cancel",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Cancel account job"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Job shape and server state\", () => { const b=pm.response.json(); pm.expect(b.id).to.be.a(\"string\").and.not.empty; pm.expect([\"queued\",\"processing\",\"completed\",\"failed\",\"canceled\",\"expired\"]).to.include(b.status); pm.expect(b).to.have.property(\"result\"); pm.expect(b).to.have.property(\"error\"); if(b.progress !== null) pm.expect(b.progress).to.be.within(0,100); if(b.status === \"completed\") { pm.expect(b.result.bytes).to.be.a(\"number\"); pm.expect(b.result.url).to.be.a(\"string\"); pm.expect(Date.parse(b.result.expiresAt)).not.to.be.NaN; } });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete account job",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{web_origin}}"
+              },
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrf_token}}"
+              }
+            ],
+            "url": "{{base_url}}/v1/jobs/{{account_job_id}}",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Delete account job"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "08 - Account signout - destructive",
+      "description": "Run only after account tests. Logout-all requires login within 10 minutes. CSRF protects both requests. These invalidate cookies, so do not run the whole collection as a single success workflow.",
+      "item": [
+        {
+          "name": "Logout current session",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{web_origin}}"
+              },
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrf_token}}"
+              }
+            ],
+            "url": "{{base_url}}/v1/auth/logout",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Logout current session"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+                  "if(pm.response.code===204){pm.variables.unset(\"csrf_token\");if(pm.environment.get(\"use_vault\")===\"true\") await pm.vault.unset(\"trimora_csrf_token\");}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Confirm account session revoked",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/v1/auth/me",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Confirm account session revoked"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Error envelope\", () => { const b=pm.response.json(); pm.expect(b.error.code).to.be.a(\"string\"); pm.expect(b.error.message).to.be.a(\"string\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Logout all account sessions",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{web_origin}}"
+              },
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrf_token}}"
+              }
+            ],
+            "url": "{{base_url}}/v1/auth/logout-all",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Alternative to current-session logout. Requires a live freshly authenticated account and CSRF; sign in again before this request."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

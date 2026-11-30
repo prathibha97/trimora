@@ -1,0 +1,38 @@
+$kind: http-example
+auth:
+  type: bearer
+  credentials:
+    token: "{{guest_token}}"
+request:
+  url: "{{base_url}}/v1/jobs"
+  method: POST
+  headers:
+    Idempotency-Key: "{{idempotency_key}}"
+  body:
+    type: formdata
+    content:
+      - type: file
+        key: file
+        src: "{{image_path}}"
+        description: Choose one local JPEG, PNG or WebP file in Postman; keep the same file for replay/conflict requests.
+      - type: text
+        key: settings
+        value: '{"format": "image/webp", "quality": 80, "backgroundColor": "#ffffff", "metadata": "remove", "resize": {"mode": "custom", "width": 1200, "height": null, "keepAspectRatio": true, "allowUpscale": false}}'
+        contentType: application/json
+response:
+  statusCode: 202
+  statusText: Accepted
+  headers:
+    Content-Type: application/json
+    Location: /v1/jobs/job_example
+  body:
+    type: text
+    content: |-
+      {
+        "id": "job_example",
+        "status": "queued",
+        "progress": 0,
+        "result": null,
+        "error": null
+      }
+order: 1000

@@ -1,0 +1,17 @@
+$kind: http-request
+description: Foreign owner cannot delete job
+url: "{{base_url}}/v1/jobs/{{guest_job_id}}"
+method: DELETE
+headers:
+  Authorization: Bearer {{other_guest_token}}
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 404", () => pm.response.to.have.status(404));
+      pm.test("Error envelope", () => { const b=pm.response.json(); pm.expect(b.error.code).to.be.a("string"); pm.expect(b.error.message).to.be.a("string"); });
+    language: text/javascript
+settings:
+  disableCookies: true
+order: 5000

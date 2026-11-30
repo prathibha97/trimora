@@ -1,0 +1,3 @@
+$kind: collection
+description: Run only after account tests. Logout-all requires login within 10 minutes. CSRF protects both requests. These invalidate cookies, so do not run the whole collection as a single success workflow.
+order: 8000

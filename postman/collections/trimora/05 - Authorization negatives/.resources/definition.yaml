@@ -1,0 +1,3 @@
+$kind: collection
+description: Run with the prerequisites specified per request. Missing-auth request disables cookies; other-owner test creates a second owner transiently.
+order: 5000

@@ -1,0 +1,14 @@
+$kind: http-request
+description: Capabilities
+url: "{{base_url}}/v1/capabilities"
+method: GET
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      pm.test("JSON response", () => pm.expect(pm.response.headers.get("Content-Type") || "").to.include("application/json"));
+      pm.test("Configured capabilities", () => { const b=pm.response.json(); ["inputFormats","outputFormats"].forEach(k=>pm.expect(b[k]).to.be.an("array").and.not.empty); ["maxFiles","maxFileBytes","maxPixels","maxOutputDimension","retentionSeconds"].forEach(k=>pm.expect(b[k]).to.be.above(0)); pm.expect(b.supportsMetadataRetention).to.be.a("boolean"); });
+    language: text/javascript
+order: 3000

@@ -1,0 +1,3 @@
+$kind: collection
+description: Requires account cookie jar, CSRF token, and exact web_origin. No guest Authorization header. X-CSRF-Token is the testing convention defined alongside this collection; implement it at the HTTP boundary.
+order: 7000

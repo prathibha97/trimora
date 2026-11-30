@@ -1,0 +1,3 @@
+$kind: collection
+description: Choose the same file in all three requests and run this folder together. Keep resulting job independent from lifecycle tests. Runtime variables are not exported.
+order: 4000

@@ -1,0 +1,18 @@
+$kind: http-request
+description: Idempotent durable cancellation; completion may win the race. Inspect returned state.
+url: "{{base_url}}/v1/jobs/{{guest_job_id}}/cancel"
+method: POST
+auth:
+  type: bearer
+  credentials:
+    token: "{{guest_token}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      pm.test("JSON response", () => pm.expect(pm.response.headers.get("Content-Type") || "").to.include("application/json"));
+      pm.test("Job shape and server state", () => { const b=pm.response.json(); pm.expect(b.id).to.be.a("string").and.not.empty; pm.expect(["queued","processing","completed","failed","canceled","expired"]).to.include(b.status); pm.expect(b).to.have.property("result"); pm.expect(b).to.have.property("error"); if(b.progress !== null) pm.expect(b.progress).to.be.within(0,100); if(b.status === "completed") { pm.expect(b.result.bytes).to.be.a("number"); pm.expect(b.result.url).to.be.a("string"); pm.expect(Date.parse(b.result.expiresAt)).not.to.be.NaN; } });
+    language: text/javascript
+settings:
+  disableCookies: true
+order: 3000

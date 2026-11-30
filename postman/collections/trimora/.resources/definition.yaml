@@ -1,0 +1,28 @@
+$kind: collection
+id: e56c84d0-96fc-475f-ba62-cff20b24e5fd
+name: Trimora API - implementation toolkit
+description: "Planned contract tests, not verified live behavior. Source: docs/api-contract.md and ADR 0003/0006. Run folders selectively; OAuth and lifecycle requests have prerequisites. 501 is intentionally a failing contract test until implemented. No credentials or image contents included. See postman/README.md."
+variables:
+  idempotency_key: ""
+  guest_job_id: ""
+  account_job_id: ""
+  expired_job_id: ""
+  provider: google
+  image_path: ""
+  oauth_code: ""
+  oauth_state: ""
+scripts:
+  - type: http:beforeRequest
+    code: |-
+      // Runtime chaining works within one Runner execution; optional Vault supports manual Send.
+      if (pm.environment.get("use_vault") === "true") {
+       for (const key of ["guest_token","guest_job_id","account_job_id","csrf_token"]) {
+        const value = await pm.vault.get("trimora_"+key);
+        if(value) pm.variables.set(key,value);
+       }
+      }
+    language: text/javascript
+auth:
+  - id: ""
+    type: noauth
+    name: No Auth

@@ -1,0 +1,17 @@
+$kind: http-request
+description: Login initiation only. Callback/browser binding requires the same browser transaction cookie. Do not follow this redirect automatically or expect this request alone to sign Postman in.
+url: "{{base_url}}/v1/auth/google/login"
+method: POST
+headers:
+  Origin: "{{web_origin}}"
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 303", () => pm.response.to.have.status(303));
+      pm.test("Provider redirect",()=>pm.expect(pm.response.headers.get("Location")).to.match(/^https:\/\//));
+    language: text/javascript
+settings:
+  followRedirects: false
+order: 1000

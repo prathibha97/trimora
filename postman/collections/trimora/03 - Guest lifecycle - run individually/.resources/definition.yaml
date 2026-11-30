@@ -1,0 +1,3 @@
+$kind: collection
+description: Requires guest token/job ID from folder 02. Poll until completed before Download. Cancel/Delete mutate state; choose the operation you intend. Running the whole folder is not a passing happy-path suite.
+order: 3000

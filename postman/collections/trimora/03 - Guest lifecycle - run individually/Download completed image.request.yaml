@@ -1,0 +1,18 @@
+$kind: http-request
+description: Requires completed, unexpired job. Use Send and Download to save output. An unfinished job is not expected to return 200 here.
+url: "{{base_url}}/v1/jobs/{{guest_job_id}}/download"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{guest_token}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      pm.test("Not cached", () => pm.expect(pm.response.headers.get("Cache-Control") || "").to.include("no-store"));
+      pm.test("Image bytes not error JSON", () => {pm.expect(pm.response.headers.get("Content-Type") || "").to.match(/^image\/(jpeg|png|webp)(;|$)/); pm.expect(pm.response.responseSize).to.be.above(0);});
+    language: text/javascript
+settings:
+  disableCookies: true
+order: 2000

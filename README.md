@@ -102,3 +102,7 @@ Apply that setting alongside the source-layout release, not while the production
 Turborepo is pinned to 2.11.13. Web build/test checks may use local Turbo caching; Go tasks deliberately bypass Turbo caching so database state, SDK/native codec changes, and target-platform binaries are not mistaken for reusable results. Go still manages its own compiler cache.
 
 ESLint stays on 9.x and TypeScript on 6.0.x to match the current Next.js lint dependencies. No remote cache account, secret, or service was provisioned by this migration.
+
+## Postman API toolkit
+
+Import the [collection and local environment](postman/README.md) for endpoint-by-endpoint implementation checks. Requests cover guest/account auth and image-job workflows; endpoints are still scaffolded.

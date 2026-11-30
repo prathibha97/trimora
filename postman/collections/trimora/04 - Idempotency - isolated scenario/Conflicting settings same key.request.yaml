@@ -1,0 +1,32 @@
+$kind: http-request
+description: Conflicting settings same key
+url: "{{base_url}}/v1/jobs"
+method: POST
+headers:
+  Idempotency-Key: "{{idempotency_key}}"
+body:
+  type: formdata
+  content:
+    - type: file
+      key: file
+      src: "{{image_path}}"
+      description: Choose one local JPEG, PNG or WebP file in Postman; keep the same file for replay/conflict requests.
+    - type: text
+      key: settings
+      value: '{"format": "image/webp", "quality": 60, "backgroundColor": "#ffffff", "metadata": "remove", "resize": {"mode": "custom", "width": 1200, "height": null, "keepAspectRatio": true, "allowUpscale": false}}'
+      contentType: application/json
+auth:
+  type: bearer
+  credentials:
+    token: "{{guest_token}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 409", () => pm.response.to.have.status(409));
+      pm.test("Error envelope", () => { const b=pm.response.json(); pm.expect(b.error.code).to.be.a("string"); pm.expect(b.error.message).to.be.a("string"); });
+      pm.test("Conflict code",()=>pm.expect(pm.response.json().error.code).to.equal("idempotency_conflict"));
+    language: text/javascript
+settings:
+  disableCookies: true
+examples: ./.resources/Conflicting settings same key.resources/examples
+order: 4000

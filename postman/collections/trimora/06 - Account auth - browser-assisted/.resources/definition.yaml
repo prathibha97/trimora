@@ -1,0 +1,3 @@
+$kind: collection
+description: Use an HTTPS same-origin proxy in base_url, not the direct API, for production-cookie tests. Login/callback are manual protocol inspection requests, not an OAuth automation suite. Disable redirects. Complete real sign-in in a browser and securely transfer that local session into Postman cookie jar (or use supported browser cookie sync). Never export cookies, codes, or secrets.
+order: 6000

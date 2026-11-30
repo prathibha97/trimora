@@ -1,0 +1,37 @@
+$kind: http-example
+auth:
+  type: bearer
+  credentials:
+    token: "{{guest_token}}"
+request:
+  url: "{{base_url}}/v1/jobs"
+  method: POST
+  headers:
+    Idempotency-Key: "{{idempotency_key}}"
+  body:
+    type: formdata
+    content:
+      - type: file
+        key: file
+        src: "{{image_path}}"
+        description: Choose one local JPEG, PNG or WebP file in Postman; keep the same file for replay/conflict requests.
+      - type: text
+        key: settings
+        value: '{"format": "image/webp", "quality": 60, "backgroundColor": "#ffffff", "metadata": "remove", "resize": {"mode": "custom", "width": 1200, "height": null, "keepAspectRatio": true, "allowUpscale": false}}'
+        contentType: application/json
+response:
+  statusCode: 409
+  statusText: Conflict
+  headers:
+    Content-Type: application/json
+  body:
+    type: text
+    content: |-
+      {
+        "error": {
+          "code": "idempotency_conflict",
+          "message": "Idempotency key was used for a different payload.",
+          "requestId": "req_example"
+        }
+      }
+order: 1000

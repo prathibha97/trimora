@@ -1,0 +1,17 @@
+$kind: http-request
+description: Malformed bearer
+url: "{{base_url}}/v1/jobs/{{guest_job_id}}"
+method: GET
+headers:
+  Authorization: Bearer intentionally-invalid
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 401", () => pm.response.to.have.status(401));
+      pm.test("Error envelope", () => { const b=pm.response.json(); pm.expect(b.error.code).to.be.a("string"); pm.expect(b.error.message).to.be.a("string"); });
+    language: text/javascript
+settings:
+  disableCookies: true
+order: 2000

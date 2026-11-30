@@ -1,0 +1,15 @@
+$kind: http-request
+description: Manual only. Supply fresh one-use code/state from your OWN local flow and matching transaction cookie; otherwise rejection is correct. Never commit these values. Callback replay should fail; error status is not frozen yet.
+url: "{{base_url}}/v1/auth/{{provider}}/callback?code={{oauth_code}}&state={{oauth_state}}"
+method: GET
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 303", () => pm.response.to.have.status(303));
+      pm.test("Local redirect",()=>pm.expect(pm.response.headers.get("Location")).to.match(/^\/(?!\/)/));
+    language: text/javascript
+settings:
+  followRedirects: false
+order: 3000

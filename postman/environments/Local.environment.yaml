@@ -1,0 +1,14 @@
+name: Trimora Local
+values:
+  - key: base_url
+    value: 'http://127.0.0.1:8080'
+    enabled: true
+    type: default
+  - key: web_origin
+    value: 'http://localhost:3000'
+    enabled: true
+    type: default
+  - key: use_vault
+    value: 'false'
+    enabled: true
+    type: default

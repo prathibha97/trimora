@@ -1,0 +1,16 @@
+$kind: http-request
+description: Cancel account job
+url: "{{base_url}}/v1/jobs/{{account_job_id}}/cancel"
+method: POST
+headers:
+  Origin: "{{web_origin}}"
+  X-CSRF-Token: "{{csrf_token}}"
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      pm.test("Job shape and server state", () => { const b=pm.response.json(); pm.expect(b.id).to.be.a("string").and.not.empty; pm.expect(["queued","processing","completed","failed","canceled","expired"]).to.include(b.status); pm.expect(b).to.have.property("result"); pm.expect(b).to.have.property("error"); if(b.progress !== null) pm.expect(b.progress).to.be.within(0,100); if(b.status === "completed") { pm.expect(b.result.bytes).to.be.a("number"); pm.expect(b.result.url).to.be.a("string"); pm.expect(Date.parse(b.result.expiresAt)).not.to.be.NaN; } });
+    language: text/javascript
+order: 4000

@@ -1,0 +1,18 @@
+$kind: http-request
+description: Requires a known live job owned by the original guest. Run immediately after creating the different owner; this request uses only that second token.
+url: "{{base_url}}/v1/jobs/{{guest_job_id}}"
+method: GET
+headers:
+  Authorization: Bearer {{other_guest_token}}
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 404", () => pm.response.to.have.status(404));
+      pm.test("Error envelope", () => { const b=pm.response.json(); pm.expect(b.error.code).to.be.a("string"); pm.expect(b.error.message).to.be.a("string"); });
+      pm.test("No ownership disclosure",()=>pm.expect(pm.response.json().error.code).to.equal("job_not_found"));
+    language: text/javascript
+settings:
+  disableCookies: true
+order: 4000

@@ -1,0 +1,33 @@
+$kind: http-request
+description: Initial idempotent upload
+url: "{{base_url}}/v1/jobs"
+method: POST
+headers:
+  Idempotency-Key: "{{idempotency_key}}"
+body:
+  type: formdata
+  content:
+    - type: file
+      key: file
+      src: "{{image_path}}"
+      description: Choose one local JPEG, PNG or WebP file in Postman; keep the same file for replay/conflict requests.
+    - type: text
+      key: settings
+      value: '{"format": "image/webp", "quality": 80, "backgroundColor": "#ffffff", "metadata": "remove", "resize": {"mode": "custom", "width": 1200, "height": null, "keepAspectRatio": true, "allowUpscale": false}}'
+      contentType: application/json
+auth:
+  type: bearer
+  credentials:
+    token: "{{guest_token}}"
+scripts:
+  - type: beforeRequest
+    code: pm.variables.set("idempotency_key","postman:"+pm.variables.replaceIn("{{$guid}}")+":1");
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 202", () => pm.response.to.have.status(202));
+      if(pm.response.code===202) pm.variables.set("replay_job_id",pm.response.json().id);
+    language: text/javascript
+settings:
+  disableCookies: true
+order: 2000

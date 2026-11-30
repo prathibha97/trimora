@@ -6,7 +6,7 @@ These are typed implementation exercises, not a working backend. Each unfinished
 
 | Phase | File | Functions to implement | Completion evidence |
 | --- | --- | --- | --- |
-| P00 | [ownership decision](decisions/0001-process-boundaries.md) | Review anonymous ownership proposal before session/auth work | Record the accepted boundary and credential transport |
+| P00 | [ownership decision](decisions/0003-anonymous-ownership.md) | Reviewed: implement accepted ADR 0003 during P03 | Memory-only bearer, fixed expiry, authenticated downloads; no recovery |
 | P01 | [config/config.go](../internal/config/config.go) | `Load`, `Validate` | Invalid/missing settings fail clearly; valid settings load |
 | P01 | [observability/logger.go](../internal/observability/logger.go) | `NewLogger` | Structured logs without credentials or private image data |
 | P01 | [httpapi/server.go](../internal/httpapi/server.go) | `NewRouter`, `NewServer`, `Serve`, `Health`, `Ready`, `Capabilities` | Real HTTP checks and bounded graceful shutdown |
@@ -16,7 +16,7 @@ These are typed implementation exercises, not a working backend. Each unfinished
 | P02 | [imageproc/processor.go](../internal/imageproc/processor.go) | `NewEngine`, `Inspect`, `Process`, `Close` | Real fixtures verify encoding, orientation, transparency, metadata, and resource limits |
 | P03 | [storage/filesystem.go](../internal/storage/filesystem.go) | `NewFileStore`, `resolveKey`, `Put`, `Open` | Private bounded atomic writes and path isolation |
 | P03 | [postgres/store.go](../internal/postgres/store.go) | `Open`, `CreateOrReplay`, `CreateSession`, `FindSessionByTokenHash` | Select a driver, write migrations, test transactions against PostgreSQL |
-| P03 | [session/service.go](../internal/session/service.go) | `Create`, `Authenticate` | Accept ownership design first; store hashes, enforce expiry |
+| P03 | [session/service.go](../internal/session/service.go) | `Create`, `Authenticate` | Follow ADR 0003; store hashes, enforce fixed expiry |
 | P03 | [job/service.go](../internal/job/service.go), [job/validation.go](../internal/job/validation.go) | `Create`, `Fingerprint` | Idempotent upload replay/conflict handling and partial-upload cleanup |
 | P03 | [httpapi/server.go](../internal/httpapi/server.go), [middleware](../internal/httpapi/middleware.go) | `CreateSession`, `CreateJob`, `RequireOwner` | Multipart limits and owner isolation |
 | P04 | [worker/runner.go](../internal/worker/runner.go), [postgres/store.go](../internal/postgres/store.go) | `Run`, `ProcessClaim`, `Claim`, `Get` | Durable claims and bounded execution |
@@ -27,6 +27,10 @@ These are typed implementation exercises, not a working backend. Each unfinished
 | P06 | [storage/filesystem.go](../internal/storage/filesystem.go), [job/service.go](../internal/job/service.go), [httpapi/server.go](../internal/httpapi/server.go) | `Delete`, `List`, job `Delete`, `MarkDeleted` adapter, `DeleteJob`, `Download` | Immediate revocation and authorized private downloads |
 | P07 | [httpapi/middleware.go](../internal/httpapi/middleware.go) | `CORS`, `RateLimit` | Explicit origins, quotas, trusted proxy handling |
 | P08–P09 | [full roadmap](../TODO.md) | Add remaining metrics, profiling, deployment, and frontend adapter work | Real evidence and integration acceptance checks |
+
+## Account authentication — P03-A
+
+Follow [ADR 0006](decisions/0006-account-authentication.md). Implement `auth.Service.BeginLogin`, `CompleteLogin`, `Authenticate`, `CurrentUser`, `Logout`, and `RevokeAllSessions` in [auth/service.go](../internal/auth/service.go). Matching [HTTP stubs](../internal/httpapi/auth.go) cover login, callback, current user, CSRF, logout, and logout-all. Add provider/repository/principal adapters and real security tests during implementation. Guest compression stays available.
 
 ## Working through a function
 

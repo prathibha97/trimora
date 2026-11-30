@@ -7,7 +7,7 @@ import (
 )
 
 // These DTOs freeze the existing frontend field names, not runtime behavior.
-// TODO(P00): Confirm the proposed anonymous-session contract separately.
+// Session transport follows accepted ADR 0003; add its response DTO during P03.
 // TODO(P03): Add strict decoding, validation, and explicit domain/DTO mapping.
 // Map private object keys to authorized URLs; initialize warnings as [] rather than null.
 

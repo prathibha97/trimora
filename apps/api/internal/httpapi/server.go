@@ -63,7 +63,7 @@ func (h *Handler) Capabilities(w http.ResponseWriter, r *http.Request) {
 }
 
 // CreateSession handles the corresponding route in routes.md.
-// TODO(P03): Issue anonymous credentials after accepting the proposed ownership design.
+// TODO(P03): Issue fixed-lifetime anonymous credentials per ADR 0003; return 201 and no-store.
 // Test: success, malformed requests, dependency failure, and authorization where applicable.
 func (h *Handler) CreateSession(w http.ResponseWriter, r *http.Request) {
 	http.Error(w, "CreateSession: not implemented", http.StatusNotImplemented)
@@ -98,7 +98,7 @@ func (h *Handler) DeleteJob(w http.ResponseWriter, r *http.Request) {
 }
 
 // Download handles the corresponding route in routes.md.
-// TODO(P06): Authorize ownership or a scoped expiring signature, check expiry/deletion, and stream private output safely.
+// TODO(P06): Require bearer ownership per ADR 0003, check expiry/deletion, and stream private output safely.
 // Test: success, malformed requests, dependency failure, and authorization where applicable.
 func (h *Handler) Download(w http.ResponseWriter, r *http.Request) {
 	http.Error(w, "Download: not implemented", http.StatusNotImplemented)

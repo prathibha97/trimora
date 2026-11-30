@@ -7,7 +7,8 @@ import (
 	"github.com/prathibha97/trimora/apps/api/internal/scaffold"
 )
 
-// These types describe the ownership proposal; P00 still requires a contract decision.
+// These types sketch ADR 0003; its fixed-lifetime ownership design is accepted.
+// Credentials.OwnerID is internal only; session HTTP responses expose token and expiresAt.
 type Owner struct {
 	ID        string
 	TokenHash string
@@ -33,7 +34,7 @@ type Service struct {
 }
 
 // Create issues an accountless, unpredictable token and stores only its hash.
-// TODO(P03): Generate cryptographically random credentials after the P00 ownership decision.
+// TODO(P03): Generate cryptographically random credentials following ADR 0003 (32 random bytes, SHA-256 hash, fixed expiry).
 // Test: token unpredictability/expiry, persisted hashes only, and database failure.
 func (s *Service) Create(ctx context.Context) (Credentials, error) {
 	return Credentials{}, scaffold.NotImplemented("session.Service.Create")

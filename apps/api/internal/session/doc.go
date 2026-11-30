@@ -1,5 +1,5 @@
-// Package session contains proposed accountless ownership for anonymous jobs.
-// TODO(P00): Approve the anonymous-session extension in docs/01-architecture.md.
+// Package session contains accepted accountless ownership for anonymous jobs.
+// Design: docs/decisions/0003-anonymous-ownership.md (accepted; implementation pending).
 // TODO(P03): Issue random short-lived bearer tokens and persist only their hashes.
 // Scope every job read/mutation and idempotency key to its anonymous owner.
 // No signup, password, account profile, or subscription is required.

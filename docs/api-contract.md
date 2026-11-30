@@ -2,6 +2,20 @@
 
 This is the proposed v1 integration contract derived from the completed frontend. It is a design contract, not a claim that these endpoints exist. Build the Go service in `apps/api` independently, then implement a remote `ImageService` adapter in `apps/web`. The frontend currently instantiates only the mock.
 
+## Optional account authentication
+
+[ADR 0006](../apps/api/docs/decisions/0006-account-authentication.md) adds optional Google/GitHub sign-in alongside guest compression. It defines the planned login/callback/me/csrf/logout/logout-all routes, HttpOnly cookie sessions, same-origin proxy, CSRF controls and stable account owners. These endpoints are unimplemented. Cookie-authenticated jobs need CSRF on unsafe methods; guest jobs continue to use bearer credentials. Reject requests containing both. The guest-only lifetime reservation/no-recovery rules below do not apply to accounts; re-login recovers the same account owner, never expired files. No automatic guest transfer or provider linking.
+
+## Anonymous ownership — guest design
+
+See [ADR 0003](../apps/api/docs/decisions/0003-anonymous-ownership.md) for lifetime, authorization, token loss, deletion, and acceptance requirements. This is an accepted design, not an implemented endpoint.
+
+`POST /v1/sessions` returns 201 and `{ "token": "<opaque credential>", "expiresAt": "<RFC3339 UTC>" }` with `Cache-Control: no-store`. No signup is needed. For guest requests, every job route, including downloads, requires `Authorization: Bearer <token>` over HTTPS in production. Store the token only inside the adapter's memory, one owner per tab; no browser persistence or URL credentials. Reload/token loss has no recovery and must not silently retry old jobs with a new owner.
+
+Session lifetime is fixed (planned 2h). New-job admission reserves maximum queue wait + cumulative processing/recovery budget + result retention + 60s before session expiry. Otherwise return 409 `session_near_expiry`. Existing owner-scoped idempotent replay remains available while the session is live without extending deadlines. Polling/downloads never extend session or result expiry. Missing/invalid/expired credentials return 401 `unauthorized` with `WWW-Authenticate: Bearer`; foreign jobs return 404 like unknown jobs. Infrastructure failures remain 503.
+
+Health, readiness, capabilities, session creation, and account login initiation/callback are public but rate bounded. Restrict CORS origins; allow Authorization/Idempotency-Key and expose Location/Retry-After/Content-Disposition. CORS does not replace authorization.
+
 ## Models and units
 
 The canonical frontend types live in `apps/web/src/features/compression/types.ts`. MIME values are `image/jpeg`, `image/png`, `image/webp`. Sizes are integer bytes; dimensions are integer pixels; quality is an integer 10–100. HTTP timestamps are RFC3339 UTC; the adapter converts them into epoch milliseconds for UI timers. IDs are opaque strings. Filenames are sanitized on the server and `Content-Disposition` is attachment-safe.
@@ -27,7 +41,7 @@ These are proposed initial limits. The server is authoritative; configure them f
 
 `POST /v1/jobs` accepts `multipart/form-data` with `file` (binary) and `settings` (JSON string). One job is one image, allowing independent failures, retries, cancellation, and per-image settings. The browser coordinates batches and ZIP assembly. The initial adapter submits at most two jobs concurrently; the server applies its own global concurrency limits.
 
-Headers: `Idempotency-Key: <client-request-id>:<attempt>`. Repeating a key with the same payload returns the same job. Reusing the key with a different payload returns 409. A user retry increments the attempt, creating a fresh job. Do not log image bodies or sensitive metadata.
+Headers: `Idempotency-Key: <client-request-id>:<attempt>`. Keys are scoped to the authenticated owner. Repeating a key with the same payload returns the same job. Reusing the key with a different payload returns 409. A user retry increments the attempt, creating a fresh job. Do not log image bodies or sensitive metadata.
 
 ```json
 {
@@ -100,13 +114,15 @@ Completed response:
 }
 ```
 
-The adapter maps response `id` to `JobResult.jobId`. Result URLs must be accessible for preview and CORS-enabled fetch, so the browser can build ZIP files. Signed URLs may expire no sooner than `expiresAt`; do not expose permanent public storage URLs. Refreshing a result URL must not silently extend retention. Treat client clocks as approximate; the server enforces expiry and returns 410 if necessary. Never claim output is smaller until actual bytes are known.
+The adapter maps response `id` to `JobResult.jobId`. `result.url` is a protected API download route. Fetch it with the bearer header, check the response, and create a local Blob URL for preview/download; use authenticated bytes for ZIP assembly. Revoke local URLs on removal, replacement, expiry, and disposal. Do not place tokens in URLs or expose permanent public storage links. Signed URLs are deferred.
+
+Result expiry is fixed at completion and must precede owner expiry. Refreshing job state never extends retention. The server enforces expiry and returns 410 for an authorized expired result; client clocks are approximate. Download responses use `Cache-Control: private, no-store`. Revocation prevents new downloads but cannot recall downloaded bytes or reliably retract an in-flight transfer. Never claim output is smaller until actual bytes are known.
 
 ## Cancellation, retry, and deletion
 
 - `POST /v1/jobs/{id}/cancel` is idempotent. Cancel queued/processing work and return its job. If completion won the race, return the completed state; the adapter deletes/discards it if the user canceled. Abort decoding/encoding through context cancellation when feasible.
 - User retry submits a new POST with incremented attempt and the same original/settings. Completed jobs in the batch are not resubmitted.
-- `DELETE /v1/jobs/{id}` returns 204 after removing both input and result and revoking access; repeated deletion is also 204. The adapter resolves `deleteJob` only after success, or reports an actionable deletion error. Deleting a result in the UI retains the original browser File for reprocessing.
+- `DELETE /v1/jobs/{id}` returns 204 after removing both input and result and revoking access; repeated deletion after successful cleanup is also 204. Access is revoked immediately; if physical deletion fails, return 503 `deletion_pending` and reconcile in the background. Owner-scoped DELETE retries cleanup until 204; foreign owners receive 404. The adapter resolves `deleteJob` only after success, or reports an actionable deletion error. Deleting a result in the UI retains the original browser File for reprocessing.
 - `GET /v1/jobs/{id}/download` returns the image with correct content type, filename, and expiry/cache controls. Expired results return 410. The adapter must surface a 410 as expired and offer reprocessing rather than downloading an error body.
 
 The mock deletes only local object URLs. Before integrating, make deletion errors/retries and any long-running cancellation acknowledgment explicit in the remote adapter. Do not show successful server deletion before acknowledgment.
@@ -131,6 +147,9 @@ Use a consistent JSON envelope:
 | 400 / 422 | invalid_settings, invalid_image    | Show per-image actionable error; keep original                    |
 | 413       | file_too_large, pixel_limit        | Show the capability limit; allow removal/replacement              |
 | 415       | unsupported_format, animated_image | Reject that file without blocking other files                     |
+| 401       | unauthorized                       | Explain lost/expired session; never silently reassign old jobs     |
+| 409       | session_near_expiry                 | Finish existing jobs before explicitly starting a new session     |
+| 503       | deletion_pending                   | Keep deletion pending and offer retry; access is already revoked  |
 | 409       | idempotency_conflict               | Explain retry conflict; do not blindly repeat                     |
 | 429       | rate_limited                       | Parse Retry-After; disable retry until countdown ends             |
 | 503       | unavailable                        | Show temporary failure; preserve completed downloads              |
@@ -149,4 +168,4 @@ The server chooses safe public messages and keeps internal errors in structured 
 6. Update landing/help/privacy copy to actual server retention and storage behavior before public launch.
 7. Run all frontend scenarios against the Go service, including orientation, alpha, corrupt/animated files, duplicate names, expiry, and mixed batches.
 
-No accounts or billing are needed for free launch. Keep quota policies configurable so optional subscriptions can be added later.
+Accounts are optional at free launch; billing remains deferred. Keep quota policies configurable so optional subscriptions can be added later.

@@ -26,19 +26,15 @@ The diagram is a plan, not an implementation. Filesystem storage is appropriate 
 - Put each interface near its consumer once that consumer is implemented. Prefer a few narrow operations over a generic repository or dependency-injection framework.
 - Put context, transaction, and resource ownership in function signatures where they matter; keep global state minimal.
 
-## Accountless ownership — proposed contract extension
+## Accountless ownership — accepted design
 
-The existing frontend handoff defines opaque job IDs but no owner/session credential. Before public uploads, implement access control without introducing user accounts.
+[ADR 0003](decisions/0003-anonymous-ownership.md) settles the launch ownership boundary: random hashed bearer credentials, per-tab memory only, fixed session expiry, owner-scoped jobs/idempotency, and authenticated downloads converted to local Blob URLs. Token loss has no recovery. New-job admission reserves the entire queue + cumulative processing/retry + retention budget before owner expiry. Polling/replay never extends expiry.
 
-Recommended design to review in P00:
+The [shared API contract](../../../docs/api-contract.md) now includes this design. Implementation remains unfinished; see P03–P09 and the ADR acceptance cases. Signed URLs and persistent accounts are deferred.
 
-1. `POST /v1/sessions` issues a cryptographically random short-lived bearer token. Store a hash and expiry server-side. No email, password, or profile is required.
-2. The frontend's future remote adapter holds the token in memory and sends it with job requests. It stays inside the adapter, not presentation components.
-3. Scope jobs and idempotency keys to the token's anonymous owner. Knowing a job ID is insufficient to read, cancel, delete, or sign a download.
-4. For previews/downloads, return short-lived signed object URLs or let the adapter fetch protected bytes and create local object URLs. Direct `<img>` requests cannot attach an arbitrary bearer header.
-5. Bound queue waiting and processing time. On an accepted job, extend the opaque session’s stored expiry so it covers the maximum queue wait + processing deadline + result lifetime, with a small grace period. Validate that configured lifetimes can satisfy this. Polling must not extend result expiry. Define recovery after an owner token is lost before implementation.
+## Optional accounts
 
-This endpoint and ownership model are a proposal/addendum, not part of the frozen shared API contract. Write the final decision and update the shared contract and this addendum when it is agreed. Do not silently change field names in the existing job/settings models.
+[ADR 0006](decisions/0006-account-authentication.md) adds optional Google/GitHub sign-in, stable account owners, secure HttpOnly account cookies, CSRF protection and revocation. ADR 0003 is guest-only. Account sessions use a same-origin proxy; all job authorization remains in Go. No automatic guest-job transfer or email-based identity linking. Accounts do not extend result retention.
 
 ## Request and resource lifecycle
 

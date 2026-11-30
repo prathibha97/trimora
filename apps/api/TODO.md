@@ -18,7 +18,7 @@ Work in order. Every phase has a concrete finish line. The source tags `TODO(P01
 
 - [x] Keep the backend in `apps/api` within the Trimora monorepo; module path is `github.com/prathibha97/trimora/apps/api`.
 - [ ] Review the shared repository license before publishing backend implementation.
-- [ ] Review the proposed anonymous-session ownership extension. The existing frontend handoff does not define ownership; settle it before exposing read/cancel/delete endpoints.
+- [x] Review anonymous ownership: [ADR 0003](docs/decisions/0003-anonymous-ownership.md) accepts memory-only bearer credentials, fixed expiry/admission budgets, no recovery, and authenticated downloads. Implementation remains P03–P09.
 - [ ] Keep the API and worker as two executables in one module; keep PostgreSQL as the initial durable queue.
 - [ ] List the launch guarantees: JPEG/PNG/WebP, orientation, alpha/backgrounds, metadata capability, dimensions, idempotency, cancellation, expiry, and deletion.
 - [ ] Keep the frontend mock unchanged until P09 passes. Track any contract changes in the backend addendum rather than silently changing field names.
@@ -29,7 +29,7 @@ Work in order. Every phase has a concrete finish line. The source tags `TODO(P01
 
 **Edit:** [API entry point](cmd/api/main.go), [app](internal/app), [config](internal/config), [HTTP](internal/httpapi), [observability](internal/observability).
 
-- [ ] Parse and validate config from environment variables. Default local binding to `127.0.0.1:8080`; reject impossible limits and invalid durations, including session lifetimes too short for queue + processing + result expiry.
+- [ ] Parse and validate config from environment variables. Default local binding to `127.0.0.1:8080`; reject impossible limits and invalid durations, including session lifetimes too short for queue + cumulative processing/recovery + result expiry + 60s grace (ADR 0003).
 - [ ] Start `net/http` with explicit header/read/write/idle timeouts and a header-size limit.
 - [ ] Add `/healthz` and `/readyz`; readiness must reflect the dependencies actually required by the implemented stage.
 - [ ] Add `/v1/capabilities`, derived from config and demonstrated codec features. Initially advertise only proven formats and metadata behavior.
@@ -69,6 +69,20 @@ Work in order. Every phase has a concrete finish line. The source tags `TODO(P01
 - [ ] Test with a real disposable PostgreSQL instance, including concurrent idempotency requests and interrupted uploads.
 
 **Done when:** a queued job survives an API restart, replay is deterministic, and another anonymous owner cannot access it. No image should be processed inside a long database transaction.
+
+## P03-A — Optional account authentication
+
+**Read:** [ADR 0006](docs/decisions/0006-account-authentication.md). **Edit:** [auth service](internal/auth/service.go), [HTTP handlers](internal/httpapi/auth.go), principal middleware, PostgreSQL migrations and repositories.
+
+- [ ] Implement Google/GitHub authorization-code login with maintained libraries, browser-bound single-use state, PKCE and OIDC checks.
+- [ ] Persist provider-subject identities, stable account owners, hashed sessions and login transactions; never auto-link by email.
+- [ ] Implement secure HttpOnly cookie sessions, idle/absolute expiry, current user, CSRF token, logout and fresh-auth logout-all.
+- [ ] Resolve guest bearer or account cookie into one owner; reject ambiguous credentials and preserve guest workspace boundaries.
+- [ ] Configure/test same-origin proxy and exact callbacks; retain result TTL across sign-in/session expiry.
+- [ ] Test protocol attacks, CSRF, fixation, provider outages, revocation and cross-owner isolation with real persistence.
+- [ ] Complete prelaunch account deletion/export policy, abuse controls and privacy behavior.
+
+**Done when:** guests can still compress, returning users sign in to the same owner, logout revokes access, and signing in cannot expose another owner's jobs. All functions remain TODOs until these behaviors are proven.
 
 ## P04 — Process durable jobs with bounded workers
 
@@ -119,7 +133,7 @@ Work in order. Every phase has a concrete finish line. The source tags `TODO(P01
 - [ ] Add owner/global request, byte, queued-job, and concurrent-job limits. Consider source-IP limits without trusting arbitrary forwarded headers.
 - [ ] Return 429 with consistent Retry-After and retryAfterSeconds values; do not charge quota twice for an idempotent replay.
 - [ ] Restrict CORS to configured frontend origins; handle OPTIONS and expose the headers the adapter needs.
-- [ ] Implement private, short-lived download access compatible with image preview and browser ZIP fetch. Never expose permanent public object URLs.
+- [ ] Implement authenticated downloads and adapter Blob URLs compatible with image preview and browser ZIP fetch (ADR 0003); defer signed URLs. Never expose permanent public object URLs.
 - [ ] Keep CORS separate from authorization: every sensitive route must still check owner scope.
 - [ ] Verify malformed JSON/unknown settings, path traversal, misleading MIME names, oversized images, decompression budgets, missing/expired tokens, and clock boundaries.
 - [ ] If API/worker run on separate hosts, replace local disk with a private shared object store; verify both processes see the same namespace.

@@ -19,6 +19,7 @@ Follow [apps/api/TODO.md](apps/api/TODO.md) in order. That file is the detailed 
 | P01 | Real API startup, configuration, health/readiness, graceful shutdown |
 | P02 | Proven JPEG/PNG/WebP image processor |
 | P03 | Owner-scoped persistence, bounded uploads, storage, idempotency |
+| P03-A | Optional Google/GitHub accounts, cookie sessions, CSRF, revocation, stable owners |
 | P04 | Durable queue and bounded workers |
 | P05 | Cancellation, crash recovery, fencing, retries |
 | P06 | Expiry, downloads, deletion, reconciliation |

@@ -27,7 +27,7 @@ func CORS(next http.Handler, allowedOrigins []string) (http.Handler, error) {
 }
 
 // RequireOwner resolves anonymous ownership into request context.
-// TODO(P03): Define credential transport after the ownership decision. Test absent/expired tokens.
+// TODO(P03): Read Authorization: Bearer per ADR 0003; never accept owner IDs or URL tokens. Test absent/expired tokens.
 func RequireOwner(next http.Handler, sessions *session.Service) (http.Handler, error) {
 	return nil, scaffold.NotImplemented("httpapi.RequireOwner")
 }

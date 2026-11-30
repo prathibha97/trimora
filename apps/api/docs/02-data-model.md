@@ -1,6 +1,6 @@
 # Persistence and concurrency design — P03 to P06
 
-Use this as a schema design checklist, not executable SQL.
+Use this as a schema design checklist, not executable SQL. Follow [ADR 0003](decisions/0003-anonymous-ownership.md): fixed session expiry, owner-scoped tombstones, cumulative processing deadlines, and no cleanup cascade before object reconciliation.
 
 ## Suggested records
 

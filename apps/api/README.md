@@ -4,10 +4,12 @@ The Go backend workspace for Trimora, inside the shared Turborepo repository. Th
 
 **This is a learning/implementation scaffold, not a working API.** The folder layout, typed no-op functions, initial domain/transport types, configuration example, and roadmap are prepared. Unfinished operations return explicit not-implemented errors; handler placeholders return HTTP 501. No working handlers, database driver, codec, queue, storage implementation, or infrastructure have been installed. The API and worker entry points deliberately exit with a message until you implement them.
 
+Optional accounts are now in scope: Google/GitHub sign-in, Go-owned revocable cookie sessions, and guest compression. See [ADR 0006](docs/decisions/0006-account-authentication.md) and P03-A. All auth functions are placeholders.
+
 ## Start here
 
 1. Open the [function map](docs/function-map.md) to navigate the typed stubs, then read [TODO.md](TODO.md): work from P00 through P09 in order.
-2. Read [architecture](docs/01-architecture.md), especially the accountless ownership proposal.
+2. Read [architecture](docs/01-architecture.md), especially the accepted accountless ownership decision (ADR 0003).
 3. Review the [shared API contract](docs/frontend-api-contract.md) and [route map](internal/httpapi/routes.md).
 4. Complete P01: replace the API entry point with a real server, health/readiness, configuration, and capabilities.
 5. Complete the image processor in P02 before adding durable asynchronous processing.
@@ -47,7 +49,7 @@ internal/
   imageproc/                  Inspection, transforms, encoding, codec boundaries
   worker/                     Bounded execution, heartbeat, cancellation, retries
   cleanup/                    Expiry, deletion reconciliation, orphan cleanup
-  session/                    Proposed short-lived anonymous owner tokens
+  session/                    Fixed-lifetime anonymous owner tokens (ADR 0003)
   observability/              slog, metrics, protected profiling
 migrations/                   Real schema migrations once P03 begins
 api/                          OpenAPI/HTTP examples once contract decisions are settled
@@ -55,7 +57,7 @@ testdata/                     Small, documented image fixtures
 scripts/                      Developer commands once implemented and useful
 deploy/                       Container/hosting checklist; no resources provisioned
 docs/
-  01-architecture.md          Boundaries, process flow, ownership proposal
+  01-architecture.md          Boundaries, process flow, accepted ownership design
   02-data-model.md            Schema, idempotency, leases, race conditions
   03-image-processing.md      Codec decision, pipeline, format semantics
   04-testing-and-evidence.md  Tests, race checks, benchmarks, portfolio evidence

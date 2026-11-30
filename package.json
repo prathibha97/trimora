@@ -31,5 +31,6 @@
   },
   "devDependencies": {
     "turbo": "2.11.13"
-  }
+  },
+  "license": "MIT"
 }

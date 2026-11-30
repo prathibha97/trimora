@@ -17,7 +17,7 @@ Work in order. Every phase has a concrete finish line. The source tags `TODO(P01
 **Read:** [architecture](docs/01-architecture.md), [shared API contract](docs/frontend-api-contract.md), [routes](internal/httpapi/routes.md).
 
 - [x] Keep the backend in `apps/api` within the Trimora monorepo; module path is `github.com/prathibha97/trimora/apps/api`.
-- [ ] Review the shared repository license before publishing backend implementation.
+- [x] Review repository/codec licensing: MIT selected for original code; see [T006 review](../../docs/licensing/review.md). Codec selection and exact release-artifact notices remain T014/P02 and T061/P09 work.
 - [x] Review anonymous ownership: [ADR 0003](docs/decisions/0003-anonymous-ownership.md) accepts memory-only bearer credentials, fixed expiry/admission budgets, no recovery, and authenticated downloads. Implementation remains P03–P09.
 - [ ] Keep the API and worker as two executables in one module; keep PostgreSQL as the initial durable queue.
 - [ ] List the launch guarantees: JPEG/PNG/WebP, orientation, alpha/backgrounds, metadata capability, dimensions, idempotency, cancellation, expiry, and deletion.

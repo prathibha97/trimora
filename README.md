@@ -106,3 +106,7 @@ ESLint stays on 9.x and TypeScript on 6.0.x to match the current Next.js lint de
 ## Postman API toolkit
 
 Import the [collection and local environment](postman/README.md) for endpoint-by-endpoint implementation checks. Requests cover guest/account auth and image-job workflows; endpoints are still scaffolded.
+
+## License
+
+Original Trimora code is [MIT licensed](LICENSE). Third-party dependencies and assets retain their own terms; see [third-party notices](THIRD_PARTY_NOTICES.md) and the [licensing review](docs/licensing/review.md).

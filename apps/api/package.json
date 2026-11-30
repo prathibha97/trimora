@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "build": "make build",
-    "dev": "go run ./cmd/api",
+    "dev": "make dev",
     "worker": "go run ./cmd/worker",
     "lint": "go vet ./...",
     "typecheck": "go build ./...",

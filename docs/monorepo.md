@@ -19,7 +19,7 @@ The Go workspace package.json has no npm application dependencies. Its scripts i
 
 Root build targets both apps. `build:web` explicitly filters out API/worker builds and does not require a Go SDK. The web typecheck depends on its own build so generated Next.js types exist in a fresh checkout. Its tests and ESLint remain local to `apps/web`. Next.js tracing and Turbopack roots explicitly point at the repository root so hoisted workspace dependencies are included.
 
-The default dev command starts only Next.js because the backend entry points intentionally exit until implemented. Once P01/P04 work, run `npm run dev:api` and `npm run dev:worker` in additional terminals, or invoke `npx turbo run dev worker` deliberately to run all service tasks. There is no fabricated backend listener or mock health server.
+The default dev command starts only Next.js. Run `npm run dev:api` in another terminal for the current Go API with Air hot reload. Air is a pinned Go tool and watches only the API workspace; `make run-api` runs without a watcher. The worker remains a scaffold until P04; `npm run dev:worker` will exit until implemented.
 
 ## Caching
 

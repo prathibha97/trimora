@@ -1,0 +1,29 @@
+# Run from apps/api via make dev or npm run dev:api at the monorepo root.
+root = "."
+tmp_dir = ".local/air"
+# Environment loading remains explicit until config.Load is implemented.
+env_files = []
+
+[build]
+cmd = "go build -o ./.local/air/trimora-api ./cmd/api"
+entrypoint = ["./.local/air/trimora-api"]
+include_ext = ["go", "mod", "sum"]
+exclude_dir = [".local", "bin", "coverage", "vendor", "node_modules", ".git", "testdata"]
+exclude_regex = ["_test\\.go$"]
+exclude_unchanged = true
+follow_symlink = false
+delay = 300
+stop_on_error = true
+send_interrupt = true
+kill_delay = "2s"
+log = "build-errors.log"
+
+[log]
+time = true
+
+[misc]
+clean_on_exit = true
+
+[screen]
+clear_on_rebuild = false
+keep_scroll = true

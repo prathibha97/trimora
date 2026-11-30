@@ -2,7 +2,7 @@
 
 The Go backend workspace for Trimora, inside the shared Turborepo repository. The goal is a reliable free image-processing service and a clear demonstration of Go HTTP design, concurrency, persistence, testing, and operations.
 
-**This is a learning/implementation scaffold, not a working API.** The folder layout, typed no-op functions, initial domain/transport types, configuration example, and roadmap are prepared. Unfinished operations return explicit not-implemented errors; handler placeholders return HTTP 501. No working handlers, database driver, codec, queue, storage implementation, or infrastructure have been installed. The API and worker entry points deliberately exit with a message until you implement them.
+**This is a learning/implementation scaffold.** The current Gin entry point serves a development health endpoint; the image-job and account API remain unimplemented. The folder layout, typed no-op functions, initial domain/transport types, configuration example, and roadmap are prepared. Unfinished operations return explicit not-implemented errors; handler placeholders return HTTP 501. No working handlers, database driver, codec, queue, storage implementation, or infrastructure have been installed. The worker entry point still exits with a scaffold message; API startup is being implemented.
 
 Optional accounts are now in scope: Google/GitHub sign-in, Go-owned revocable cookie sessions, and guest compression. See [ADR 0006](docs/decisions/0006-account-authentication.md) and P03-A. All auth functions are placeholders.
 
@@ -29,7 +29,7 @@ make build
 rg 'TODO\(P[0-9]+' cmd internal
 ```
 
-The first two commands compile/check the scaffold; there are no behavior tests yet. `make build` creates two placeholder binaries. `make run-api` and `make run-worker` intentionally fail until their startup TODOs are implemented.
+The first two commands compile/check the scaffold; there are no behavior tests yet. `make build` builds both entry points. `make run-api` starts the current API without a watcher; `make run-worker` still exits until its startup TODOs are implemented.
 
 `.env.example` lists planned settings. Nothing reads it yet. During P01, decide how your shell or development launcher supplies environment variables, then implement config parsing and validation. Never commit a real `.env` file.
 
@@ -83,3 +83,11 @@ Package `doc.go` files contain `TODO(Pxx)` pointers, not pretend implementations
 Suggested commit: `feat(P01): add validated API configuration and health routes`.
 
 No accounts, payments, subscriptions, public API keys, Redis, microservices, or frontend integration are needed to begin. Anonymous ownership is an access-control mechanism, not a signup system.
+
+## API hot reload with Air
+
+From the repository root run `npm run dev:api`, or run `make dev` from `apps/api`. Air is pinned as a Go tool in go.mod/go.sum, so no global installation is required. The first run downloads/builds the pinned tool if needed. Use `make run-api` for a single run without watching.
+
+`.air.toml` builds `cmd/api`, watches Go/module/checksum files inside `apps/api`, and restarts the API after edits. Test files, fixtures, frontend files and generated output do not trigger rebuilds. Temporary binaries/logs live in ignored `.local/air`; failed builds stop the old binary to avoid serving stale code. Ctrl-C stops the watcher and API. Interrupt is sent before the 2-second forced-stop deadline; graceful HTTP draining remains a P01 implementation task. Restart the command after changing Air's own config or the root go.work file.
+
+Air does not load `.env` automatically in this configuration; supply environment values explicitly until config.Load is implemented. Hot reload is for development only. See the [Air documentation](https://github.com/air-verse/air).

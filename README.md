@@ -61,7 +61,7 @@ npm run dev
 | Command | Purpose |
 | --- | --- |
 | `npm run dev` / `npm run dev:web` | Run Next.js |
-| `npm run dev:api` | Run Go API; available once P01 is implemented |
+| `npm run dev:api` | Run Go API with Air hot reload |
 | `npm run dev:worker` | Run Go worker; available once P04 is implemented |
 | `npm run build` | Build web and Go executables |
 | `npm run build:web` / `npm run build:api` | Build one app |
